@@ -12,6 +12,10 @@ struct GaugeApp: App {
             MenuBarLabelView(store: session.store, settings: session.settings)
         }
         .menuBarExtraStyle(.window)
+
+        Settings {
+            SettingsView(settings: session.settings)
+        }
     }
 }
 

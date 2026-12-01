@@ -64,6 +64,57 @@ public enum LabelFormatter {
         return "\(seconds / 60) min ago"
     }
 
+    /// Word that names `segment` in the text-style menu bar label.
+    public static func menuBarName(_ segment: MenuBarSegment) -> String {
+        switch segment {
+        case .cpu: "CPU"
+        case .memory: "RAM"
+        case .gpu: "GPU"
+        case .power: "Power"
+        case .fans: "Fan"
+        case .temperature: "Temp"
+        }
+    }
+
+    /// Value shown for `segment` in the menu bar. A dash when unknown.
+    public static func menuBarValue(_ segment: MenuBarSegment, _ snapshot: Snapshot, unit: TemperatureUnit) -> String {
+        let dash = "\u{2013}"
+        switch segment {
+        case .cpu:
+            return snapshot.cpu?.busyFraction.map(percent) ?? dash
+        case .memory:
+            return snapshot.memory.map { memoryPercent(used: $0.usedBytes, total: $0.totalBytes) } ?? dash
+        case .gpu:
+            return snapshot.gpuBusyFraction.map(percent) ?? dash
+        case .power:
+            guard let watts = snapshot.power.flatMap(MetricsStore.chartWatts) else { return dash }
+            return "\(Int(watts.rounded())) W"
+        case .fans:
+            return fanToken(snapshot.fans)
+        case .temperature:
+            return temperature(snapshot.temperatures?.map(\.celsius).max(), unit: unit)
+        }
+    }
+
+    /// `CPU 12% · RAM 50%` for `.text`, `12%  50%` for `.icons` (the view draws the icons).
+    /// `Gauge` when no segment is shown, so the menu bar item never disappears.
+    public static func menuBar(
+        _ snapshot: Snapshot,
+        segments: [MenuBarSegment],
+        style: MenuBarStyle,
+        unit: TemperatureUnit
+    ) -> String {
+        guard !segments.isEmpty else { return "Gauge" }
+        switch style {
+        case .text:
+            return segments
+                .map { "\(menuBarName($0)) \(menuBarValue($0, snapshot, unit: unit))" }
+                .joined(separator: " \u{00B7} ")
+        case .icons:
+            return segments.map { menuBarValue($0, snapshot, unit: unit) }.joined(separator: "  ")
+        }
+    }
+
     public static func menuBar(_ snapshot: Snapshot) -> String {
         let cpu = snapshot.cpu?.busyFraction.map(percent) ?? "\u{2013}"
         let ram = snapshot.memory.map { memoryPercent(used: $0.usedBytes, total: $0.totalBytes) } ?? "\u{2013}"
