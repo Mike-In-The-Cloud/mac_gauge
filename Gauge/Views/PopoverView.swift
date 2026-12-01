@@ -8,6 +8,8 @@ struct PopoverView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
+            ThermalBadge(level: store.snapshot.thermal)
+
             metricSection(
                 title: "CPU",
                 value: percentText(store.snapshot.cpu?.busyFraction),
