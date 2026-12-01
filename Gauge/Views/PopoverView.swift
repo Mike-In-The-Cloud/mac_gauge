@@ -1,4 +1,3 @@
-import Charts
 import GaugeCore
 import SwiftUI
 
@@ -36,52 +35,55 @@ struct PopoverView: View {
 
     private func cards(stale: Bool) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            metricSection(
+            MetricCard(
                 title: "CPU",
+                color: Theme.cpu,
                 value: percentText(store.snapshot.cpu?.busyFraction),
-                valueColor: stale ? .secondary : .primary,
-                history: store.cpuHistory,
-                domain: 0...1
+                celsius: celsius("CPU"),
+                unit: settings.temperatureUnit,
+                stale: stale,
+                chart: chart("CPU", store.cpuHistory, color: Theme.cpu, format: ChartFormat.percent)
             ) {
-                detailRow("Temperature", temperature("CPU"))
                 if let clusters = store.snapshot.cpu?.clusters {
                     ForEach(Array(clusters.enumerated()), id: \.offset) { _, cluster in
-                        detailRow(cluster.name, percentText(cluster.busyFraction))
+                        ClusterBar(name: cluster.name, fraction: cluster.busyFraction)
                     }
                 }
             }
 
-            metricSection(
+            MetricCard(
                 title: "Memory",
+                color: Theme.memory,
                 value: memoryPercent,
-                valueColor: stale ? .secondary : memoryPressureColor(store.snapshot.memory?.pressure),
-                history: store.memoryHistory,
-                domain: 0...1
+                valueColor: memoryPressureColor(store.snapshot.memory?.pressure),
+                celsius: celsius("Memory"),
+                unit: settings.temperatureUnit,
+                stale: stale,
+                chart: chart("Memory", store.memoryHistory, color: Theme.memory, format: ChartFormat.percent)
             ) {
-                detailRow("Temperature", temperature("Memory"))
                 detailRow("Used", ramDetail)
                 detailRow("Compressed", memoryBytes(\.compressedBytes))
                 detailRow("Swap", memoryBytes(\.swapUsedBytes))
             }
 
-            metricSection(
+            MetricCard(
                 title: "GPU",
+                color: Theme.gpu,
                 value: percentText(store.snapshot.gpuBusyFraction),
-                valueColor: stale ? .secondary : .primary,
-                history: store.gpuHistory,
-                domain: 0...1
-            ) {
-                detailRow("Temperature", temperature("GPU"))
-            }
+                celsius: celsius("GPU"),
+                unit: settings.temperatureUnit,
+                stale: stale,
+                chart: chart("GPU", store.gpuHistory, color: Theme.gpu, format: ChartFormat.percent)
+            ) {}
 
-            powerSection(stale: stale)
+            powerCard(stale: stale)
 
-            metricSection(
+            MetricCard(
                 title: "Fans",
+                color: Theme.fans,
                 value: fanSummary,
-                valueColor: stale ? .secondary : .primary,
-                history: store.fanHistory,
-                domain: fanDomain
+                stale: stale,
+                chart: chart("Fans", store.fanHistory, domain: fanDomain, color: Theme.fans, format: ChartFormat.rpm)
             ) {
                 if let fans = store.snapshot.fans, !fans.isEmpty {
                     ForEach(fans, id: \.index) { fan in
@@ -92,6 +94,23 @@ struct PopoverView: View {
                 }
             }
         }
+    }
+
+    func chart(
+        _ key: String,
+        _ values: [Double],
+        domain: ClosedRange<Double> = 0...1,
+        color: Color,
+        format: @escaping (Double) -> String
+    ) -> HistoryChart {
+        HistoryChart(
+            key: key,
+            values: values,
+            domain: domain,
+            color: color,
+            interval: settings.interval,
+            format: format
+        )
     }
 
     private var memoryPercent: String {
@@ -123,51 +142,12 @@ struct PopoverView: View {
         return 0...max(rated, seen, 1)
     }
 
-    @ViewBuilder
-    func metricSection<Details: View>(
-        title: String,
-        value: String,
-        valueColor: Color,
-        history: [Double],
-        domain: ClosedRange<Double>,
-        @ViewBuilder details: () -> Details
-    ) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(title)
-                    .font(.subheadline.weight(.semibold))
-                Spacer(minLength: 8)
-                Text(value)
-                    .font(.title3.monospacedDigit().weight(.medium))
-                    .foregroundStyle(valueColor)
-            }
-            details()
-            HistoryChart(values: history, domain: domain, color: valueColor)
-        }
-        .padding(10)
-        .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 8))
-    }
-
-    func detailRow(_ title: String, _ value: String) -> some View {
-        HStack {
-            Text(title)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            Spacer(minLength: 8)
-            Text(value)
-                .font(.caption.monospacedDigit())
-        }
-    }
-
     private func percentText(_ fraction: Double?) -> String {
         fraction.map(LabelFormatter.percent) ?? "\u{2013}"
     }
 
-    private func temperature(_ name: String) -> String {
-        guard let reading = store.snapshot.temperatures?.first(where: { $0.name == name }) else {
-            return "\u{2013}"
-        }
-        return "\(Int(reading.celsius.rounded()))°"
+    private func celsius(_ name: String) -> Double? {
+        store.snapshot.temperatures?.first(where: { $0.name == name })?.celsius
     }
 }
 
@@ -230,38 +210,6 @@ private struct FanMeter: View {
     private func rpm(_ value: Double?) -> String {
         guard let value else { return "\u{2013}" }
         return "\(Int(value.rounded()))"
-    }
-}
-
-private struct HistoryChart: View {
-    let values: [Double]
-    let domain: ClosedRange<Double>
-    let color: Color
-
-    var body: some View {
-        Chart(Array(values.enumerated()), id: \.offset) { sample in
-            AreaMark(
-                x: .value("Sample", sample.offset),
-                yStart: .value("Baseline", domain.lowerBound),
-                yEnd: .value("Value", sample.element)
-            )
-            .foregroundStyle(color.opacity(0.18))
-            LineMark(
-                x: .value("Sample", sample.offset),
-                y: .value("Value", sample.element)
-            )
-            .foregroundStyle(color)
-            .lineStyle(StrokeStyle(lineWidth: 1.5))
-        }
-        .chartYScale(domain: domain)
-        .chartXAxis(.hidden)
-        .chartYAxis(.hidden)
-        .chartPlotStyle { plot in
-            plot.background(Color.primary.opacity(0.05))
-                .clipShape(RoundedRectangle(cornerRadius: 4))
-        }
-        .frame(height: 52)
-        .accessibilityLabel("Last two minutes")
     }
 }
 
