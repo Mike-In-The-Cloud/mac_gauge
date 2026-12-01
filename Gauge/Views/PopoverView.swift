@@ -9,6 +9,42 @@ final class PopoverLayout {
     static let shared = PopoverLayout()
     static let maxHeight: CGFloat = 640
     var contentHeight: CGFloat = 0
+    /// The menu bar window stays alive while closed; the cards and timers only run while it is on screen.
+    var isVisible = false
+
+    var timeline: PeriodicTimelineSchedule {
+        .periodic(from: .now, by: isVisible ? 1 : 3600)
+    }
+}
+
+/// Reports whether its window is on screen, from the window's occlusion state.
+struct WindowVisibilityReader: NSViewRepresentable {
+    func makeNSView(context: Context) -> VisibilityView {
+        VisibilityView()
+    }
+
+    func updateNSView(_ nsView: VisibilityView, context: Context) {}
+
+    final class VisibilityView: NSView {
+        private var observer: NSObjectProtocol?
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            observer.map(NotificationCenter.default.removeObserver)
+            observer = nil
+            guard let window else { return }
+            observer = NotificationCenter.default.addObserver(
+                forName: NSWindow.didChangeOcclusionStateNotification,
+                object: window,
+                queue: .main
+            ) { [weak window] _ in
+                MainActor.assumeIsolated {
+                    PopoverLayout.shared.isVisible = window?.occlusionState.contains(.visible) ?? false
+                }
+            }
+            PopoverLayout.shared.isVisible = window.occlusionState.contains(.visible)
+        }
+    }
 }
 
 struct PopoverView: View {
@@ -24,17 +60,19 @@ struct PopoverView: View {
                 .padding(.top, 12)
                 .padding(.bottom, 10)
             ScrollView {
-                TimelineView(.periodic(from: .now, by: 1)) { context in
-                    cards(stale: LabelFormatter.isStale(
-                        lastUpdate: store.lastUpdate,
-                        now: context.date,
-                        interval: settings.interval
-                    ))
-                }
-                .padding(.horizontal, 14)
-                .padding(.bottom, 12)
-                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
-                    layout.contentHeight = height
+                if layout.isVisible {
+                    TimelineView(layout.timeline) { context in
+                        cards(stale: LabelFormatter.isStale(
+                            lastUpdate: store.lastUpdate,
+                            now: context.date,
+                            interval: settings.interval
+                        ))
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.bottom, 12)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
+                        layout.contentHeight = height
+                    }
                 }
             }
             .scrollBounceBehavior(.basedOnSize)
@@ -45,6 +83,7 @@ struct PopoverView: View {
                 .padding(.vertical, 8)
         }
         .frame(width: 320)
+        .background(WindowVisibilityReader())
     }
 
     private func cards(stale: Bool) -> some View {
