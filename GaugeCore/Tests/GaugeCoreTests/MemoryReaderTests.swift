@@ -1,10 +1,8 @@
-import XCTest
+import Testing
 @testable import GaugeCore
 
-final class MemoryReaderTests: XCTestCase {
-    func testStubThrowsNotImplemented() {
-        XCTAssertThrowsError(try MemoryReader().read()) { error in
-            XCTAssertEqual(error as? ReaderError, .notImplemented("MemoryReader"))
-        }
+@Test func memoryReaderStubThrowsNotImplemented() {
+    #expect(throws: ReaderError.notImplemented("MemoryReader")) {
+        try MemoryReader().read()
     }
 }

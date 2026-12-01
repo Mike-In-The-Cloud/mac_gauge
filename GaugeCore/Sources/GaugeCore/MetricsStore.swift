@@ -1,0 +1,48 @@
+import Observation
+
+@MainActor
+@Observable
+public final class MetricsStore {
+    public private(set) var snapshot: Snapshot
+    public private(set) var cpuHistory: [Double]
+    public private(set) var memoryHistory: [Double]
+    public private(set) var gpuHistory: [Double]
+    public private(set) var fanHistory: [Double]
+    public static let historyCapacity = 60
+
+    public var label: String { LabelFormatter.menuBar(snapshot) }
+
+    public init() {
+        snapshot = Snapshot()
+        cpuHistory = []
+        memoryHistory = []
+        gpuHistory = []
+        fanHistory = []
+    }
+
+    public func apply(_ snapshot: Snapshot) {
+        self.snapshot = snapshot
+        if let fraction = snapshot.cpu?.busyFraction {
+            cpuHistory = appended(fraction, to: cpuHistory)
+        }
+        if let memory = snapshot.memory, memory.totalBytes > 0 {
+            let fraction = Double(memory.usedBytes) / Double(memory.totalBytes)
+            memoryHistory = appended(fraction, to: memoryHistory)
+        }
+        if let fraction = snapshot.gpuBusyFraction {
+            gpuHistory = appended(fraction, to: gpuHistory)
+        }
+        if let fans = snapshot.fans, let maxRPM = fans.map(\.actualRPM).max() {
+            fanHistory = appended(maxRPM, to: fanHistory)
+        }
+    }
+
+    private func appended(_ value: Double, to history: [Double]) -> [Double] {
+        var history = history
+        history.append(value)
+        if history.count > Self.historyCapacity {
+            history.removeFirst(history.count - Self.historyCapacity)
+        }
+        return history
+    }
+}

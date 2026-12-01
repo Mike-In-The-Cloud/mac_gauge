@@ -8,7 +8,7 @@ public final class FanReader: Reader, @unchecked Sendable {
     public init() {}
 
     public func read() throws -> [Double] {
-        var connection = SMCBridgeConnection(unused: 0)
+        var connection = SMCBridgeConnection(connect: 0)
         let opened = SMCBridgeOpen(&connection)
         defer { _ = SMCBridgeClose(&connection) }
         guard opened == 0 else {

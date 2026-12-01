@@ -7,7 +7,6 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		002EDDDAA7A1FB779C5CDD3B /* MetricsStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 210116AC8AEAA4C77A477CF4 /* MetricsStore.swift */; };
 		0FCEC13C357F2808665F0C63 /* GaugeApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8174071C79EA16647ED4974B /* GaugeApp.swift */; };
 		2A4177C23E28299E33CE404C /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 9A9C72E98CB9167FCD75CE95 /* Assets.xcassets */; };
 		8C265ED75BEB42BFA9610ECB /* LaunchAtLogin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 80B0C04BE2855C9FA070CC74 /* LaunchAtLogin.swift */; };
@@ -18,7 +17,6 @@
 
 /* Begin PBXFileReference section */
 		197F6ABFDD7FCBECBD0BC3DA /* Gauge.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Gauge.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		210116AC8AEAA4C77A477CF4 /* MetricsStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MetricsStore.swift; sourceTree = "<group>"; };
 		3598E1428D12289F14A556A8 /* MenuBarLabelView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarLabelView.swift; sourceTree = "<group>"; };
 		4793157ADAA05BE135FB1FF6 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		4CF3B7939A27C44B2C670DDA /* PopoverView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PopoverView.swift; sourceTree = "<group>"; };
@@ -46,7 +44,6 @@
 				9A9C72E98CB9167FCD75CE95 /* Assets.xcassets */,
 				8174071C79EA16647ED4974B /* GaugeApp.swift */,
 				4793157ADAA05BE135FB1FF6 /* Info.plist */,
-				DC946D44BB1B32D822C7D88F /* State */,
 				D0C7CC2E4476EDB00739B3EE /* Support */,
 				969F0348AD4E5E42ACF0818A /* Views */,
 			);
@@ -93,14 +90,6 @@
 				80B0C04BE2855C9FA070CC74 /* LaunchAtLogin.swift */,
 			);
 			path = Support;
-			sourceTree = "<group>";
-		};
-		DC946D44BB1B32D822C7D88F /* State */ = {
-			isa = PBXGroup;
-			children = (
-				210116AC8AEAA4C77A477CF4 /* MetricsStore.swift */,
-			);
-			path = State;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -182,7 +171,6 @@
 				0FCEC13C357F2808665F0C63 /* GaugeApp.swift in Sources */,
 				8C265ED75BEB42BFA9610ECB /* LaunchAtLogin.swift in Sources */,
 				E33208A58C55585B1A29D2B9 /* MenuBarLabelView.swift in Sources */,
-				002EDDDAA7A1FB779C5CDD3B /* MetricsStore.swift in Sources */,
 				929493151D1CF265381FC0B8 /* PopoverView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

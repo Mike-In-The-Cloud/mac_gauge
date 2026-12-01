@@ -1,10 +1,8 @@
-import XCTest
+import Testing
 @testable import GaugeCore
 
-final class CPUReaderTests: XCTestCase {
-    func testStubThrowsNotImplemented() {
-        XCTAssertThrowsError(try CPUReader().read()) { error in
-            XCTAssertEqual(error as? ReaderError, .notImplemented("CPUReader"))
-        }
+@Test func cpuReaderStubThrowsNotImplemented() {
+    #expect(throws: ReaderError.notImplemented("CPUReader")) {
+        try CPUReader().read()
     }
 }

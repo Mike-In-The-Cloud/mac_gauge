@@ -1,3 +1,4 @@
+import GaugeCore
 import SwiftUI
 
 struct PopoverView: View {

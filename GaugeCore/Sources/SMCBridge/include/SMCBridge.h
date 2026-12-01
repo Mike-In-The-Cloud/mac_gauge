@@ -1,17 +1,13 @@
-#ifndef SMCBridge_h
-#define SMCBridge_h
-
+#include <IOKit/IOKitLib.h>
 #include <stdint.h>
 
-/// Placeholder SMC bridge. Real open/read/close land in a later milestone.
 typedef struct SMCBridgeConnection {
-    int unused;
+    io_connect_t connect;
 } SMCBridgeConnection;
 
-/// Returns 0 on success. Stub always fails with -1 until implemented.
 int SMCBridgeOpen(SMCBridgeConnection *out_connection);
-
-/// Stub: always returns -1.
 int SMCBridgeClose(SMCBridgeConnection *connection);
-
-#endif /* SMCBridge_h */
+int SMCBridgeReadKey(SMCBridgeConnection *connection, const char key[4],
+                     char dataType[5], uint8_t *out_bytes, uint32_t *out_size);
+int SMCBridgeKeyCount(SMCBridgeConnection *connection, uint32_t *out_count);
+int SMCBridgeKeyAtIndex(SMCBridgeConnection *connection, uint32_t index, char key[5]);
