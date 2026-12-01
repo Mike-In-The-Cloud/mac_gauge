@@ -15,6 +15,12 @@ public enum LabelFormatter {
         return "\(whole).\(fractionDigit)G"
     }
 
+    /// Always one decimal with a unit, for example `2.2 GB`.
+    public static func gigabytesDetail(_ bytes: UInt64) -> String {
+        let scaled = Int((Double(bytes) / 1_073_741_824 * 10).rounded())
+        return "\(scaled / 10).\(scaled % 10) GB"
+    }
+
     public static func fanToken(_ fans: [FanReading]?) -> String {
         guard let fans else {
             return "\u{2013}"

@@ -25,4 +25,8 @@ public enum MemoryMath {
             : 0
         return (appPages + counts.wiredPages + counts.compressedPages) * pageSize
     }
+
+    public static func compressedBytes(_ counts: MemoryPageCounts, pageSize: UInt64) -> UInt64 {
+        counts.compressedPages * pageSize
+    }
 }

@@ -29,6 +29,12 @@ private let dot = "\u{00B7}"
     #expect(LabelFormatter.fanToken(fans) == "2400 rpm")
 }
 
+@Test func gigabytesDetailUsesOneDecimalAndUnit() {
+    #expect(LabelFormatter.gigabytesDetail(UInt64(2.2 * 1_073_741_824)) == "2.2 GB")
+    #expect(LabelFormatter.gigabytesDetail(12 * 1_073_741_824) == "12.0 GB")
+    #expect(LabelFormatter.gigabytesDetail(0) == "0.0 GB")
+}
+
 @Test func fanTokenDashWhenNil() {
     #expect(LabelFormatter.fanToken(nil) == dash)
 }

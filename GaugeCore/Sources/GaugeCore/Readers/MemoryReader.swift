@@ -48,11 +48,22 @@ public final class MemoryReader: Reader, @unchecked Sendable {
             wiredPages: UInt64(stats.wire_count),
             compressedPages: UInt64(stats.compressor_page_count)
         )
+        let pageSize = UInt64(vm_kernel_page_size)
         return MemorySample(
-            usedBytes: MemoryMath.usedBytes(counts, pageSize: UInt64(vm_kernel_page_size)),
+            usedBytes: MemoryMath.usedBytes(counts, pageSize: pageSize),
             totalBytes: ProcessInfo.processInfo.physicalMemory,
-            pressure: pressure.withLock { $0 }
+            pressure: pressure.withLock { $0 },
+            swapUsedBytes: Self.swapUsedBytes(),
+            compressedBytes: MemoryMath.compressedBytes(counts, pageSize: pageSize)
         )
+    }
+
+    /// 0 when `vm.swapusage` is unavailable; swap never fails the sample.
+    private static func swapUsedBytes() -> UInt64 {
+        var usage = xsw_usage()
+        var size = MemoryLayout<xsw_usage>.size
+        guard sysctlbyname("vm.swapusage", &usage, &size, nil, 0) == 0 else { return 0 }
+        return usage.xsu_used
     }
 
     private static func pressureLevel(
