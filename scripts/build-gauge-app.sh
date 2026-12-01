@@ -43,6 +43,29 @@ if ! nm "$BIN/libGaugeCore.a" | grep -q ' T _SMCBridgeOpen'; then
 	link_args+=("$smc")
 fi
 
+# Same for IOReportBridge, which GaugeCore imports for CPU and GPU energy.
+ioreport_map="$(find GaugeCore/.build -name 'IOReportBridge.modulemap' -type f -print -quit)"
+if [[ -z "$ioreport_map" ]]; then
+	echo "error: IOReportBridge.modulemap not found under GaugeCore/.build" >&2
+	exit 1
+fi
+
+if ! nm "$BIN/libGaugeCore.a" | grep -q ' T _IOReportBridgeOpen'; then
+	ioreport=""
+	if [[ -f "$BIN/libIOReportBridge.a" ]]; then
+		ioreport="$BIN/libIOReportBridge.a"
+	elif [[ -f "$BIN/IOReportBridge.o" ]]; then
+		ioreport="$BIN/IOReportBridge.o"
+	else
+		ioreport="$(find GaugeCore/.build -type f \( -name 'libIOReportBridge.a' -o -name 'IOReportBridge.o' \) ! -path '*/Intermediates.noindex/*' -print -quit)"
+	fi
+	if [[ -z "$ioreport" ]]; then
+		echo "error: IOReportBridge archive or object not found under GaugeCore/.build" >&2
+		exit 1
+	fi
+	link_args+=("$ioreport")
+fi
+
 sources=()
 while IFS= read -r -d '' src; do
 	sources+=("$src")
@@ -79,6 +102,7 @@ swiftc -parse-as-library \
 	-module-name Gauge \
 	-I "$BIN" \
 	-Xcc -fmodule-map-file="$map" \
+	-Xcc -fmodule-map-file="$ioreport_map" \
 	"${sources[@]}" \
 	-o build/Gauge.app/Contents/MacOS/Gauge \
 	"${link_args[@]}" \
@@ -87,6 +111,7 @@ swiftc -parse-as-library \
 	-framework Charts \
 	-framework ServiceManagement \
 	-framework IOKit \
+	-lIOReport \
 	"${plugin_args[@]}"
 
 cp scripts/Gauge-Info.plist build/Gauge.app/Contents/Info.plist

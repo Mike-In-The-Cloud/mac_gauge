@@ -33,6 +33,21 @@ import Testing
     #expect(MemoryMath.usedBytes(counts, pageSize: 16_384) == 229_376)
 }
 
+@Test func compressedBytesScalesCompressedPagesOnly() {
+    let counts = MemoryPageCounts(
+        internalPages: 100,
+        purgeablePages: 40,
+        wiredPages: 7,
+        compressedPages: 3
+    )
+    #expect(MemoryMath.compressedBytes(counts, pageSize: 16_384) == 49_152)
+}
+
+@Test func memoryReaderReportsCompressedWithinUsed() throws {
+    let sample = try MemoryReader().read()
+    #expect(sample.compressedBytes <= sample.usedBytes)
+}
+
 @Test func memoryReaderReportsPhysicalTotal() throws {
     let sample = try MemoryReader().read()
     #expect(sample.totalBytes == ProcessInfo.processInfo.physicalMemory)

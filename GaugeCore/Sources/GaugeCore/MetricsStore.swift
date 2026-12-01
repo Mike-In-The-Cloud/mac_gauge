@@ -8,6 +8,8 @@ public final class MetricsStore {
     public private(set) var memoryHistory: [Double]
     public private(set) var gpuHistory: [Double]
     public private(set) var fanHistory: [Double]
+    /// CPU plus GPU watts.
+    public private(set) var powerHistory: [Double]
     public static let historyCapacity = 60
 
     public var label: String { LabelFormatter.menuBar(snapshot) }
@@ -18,6 +20,7 @@ public final class MetricsStore {
         memoryHistory = []
         gpuHistory = []
         fanHistory = []
+        powerHistory = []
     }
 
     public func apply(_ snapshot: Snapshot) {
@@ -34,6 +37,10 @@ public final class MetricsStore {
         }
         if let fans = snapshot.fans, let maxRPM = fans.map(\.actualRPM).max() {
             fanHistory = appended(maxRPM, to: fanHistory)
+        }
+        if let power = snapshot.power, power.cpuWatts != nil || power.gpuWatts != nil {
+            let watts = (power.cpuWatts ?? 0) + (power.gpuWatts ?? 0)
+            powerHistory = appended(watts, to: powerHistory)
         }
     }
 

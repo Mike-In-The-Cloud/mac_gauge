@@ -3,7 +3,7 @@ import IOKit
 import GaugeCore
 
 let fixtureDir = fixtureDirectory(from: CommandLine.arguments)
-let text = [gpuSection(), fansSection(), readerSection()].joined(separator: "\n\n") + "\n"
+let text = [gpuSection(), fansSection(), readerSection(), powerSection()].joined(separator: "\n\n") + "\n"
 print(text, terminator: "")
 
 if let fixtureDir {
@@ -144,6 +144,34 @@ func readerSection() -> String {
         readLine("GPU") { try GPUReader().read() },
         readLine("Fan") { try FanReader().read() },
     ].joined(separator: "\n")
+}
+
+func powerSection() -> String {
+    let names = PowerReader.channelNames()
+    var lines = ["Energy Model channels (\(names.count))"] + names.map { "  \($0)" }
+
+    // A baseline, a read that arms each rate, then the read that is printed.
+    let reader = PowerReader()
+    do {
+        var sample = try reader.read()
+        for _ in 0..<2 {
+            Thread.sleep(forTimeInterval: 1)
+            sample = try reader.read()
+        }
+        lines.append("CPU W: \(watts(sample.cpuWatts))")
+        lines.append("GPU W: \(watts(sample.gpuWatts))")
+        lines.append("Battery W: \(watts(sample.batteryWatts))")
+        if sample.cpuWatts == nil {
+            lines.append("CPU W is nil: the CPU Energy counter did not advance (macOS 27 freezes it without Apple's entitlement)")
+        }
+    } catch {
+        lines.append("Power: \(error)")
+    }
+    return lines.joined(separator: "\n")
+}
+
+func watts(_ value: Double?) -> String {
+    value.map { String(format: "%.2f", $0) } ?? "nil"
 }
 
 func readLine<T>(_ label: String, _ read: () throws -> T) -> String {

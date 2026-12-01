@@ -8,6 +8,8 @@ struct PopoverView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
+            ThermalBadge(level: store.snapshot.thermal)
+
             metricSection(
                 title: "CPU",
                 value: percentText(store.snapshot.cpu?.busyFraction),
@@ -32,6 +34,8 @@ struct PopoverView: View {
             ) {
                 detailRow("Temperature", temperature("Memory"))
                 detailRow("Used", ramDetail)
+                detailRow("Compressed", memoryBytes(\.compressedBytes))
+                detailRow("Swap", memoryBytes(\.swapUsedBytes))
             }
 
             metricSection(
@@ -43,6 +47,8 @@ struct PopoverView: View {
             ) {
                 detailRow("Temperature", temperature("GPU"))
             }
+
+            powerSection
 
             metricSection(
                 title: "Fans",
@@ -77,6 +83,11 @@ struct PopoverView: View {
         return LabelFormatter.memoryUsage(used: memory.usedBytes, total: memory.totalBytes)
     }
 
+    private func memoryBytes(_ field: KeyPath<MemorySample, UInt64>) -> String {
+        guard let memory = store.snapshot.memory else { return "\u{2013}" }
+        return LabelFormatter.gigabytesDetail(memory[keyPath: field])
+    }
+
     private var fanSummary: String {
         guard let fans = store.snapshot.fans else { return "\u{2013}" }
         if fans.isEmpty || fans.allSatisfy({ $0.actualRPM == 0 }) { return "off" }
@@ -92,7 +103,7 @@ struct PopoverView: View {
     }
 
     @ViewBuilder
-    private func metricSection<Details: View>(
+    func metricSection<Details: View>(
         title: String,
         value: String,
         valueColor: Color,
@@ -116,7 +127,7 @@ struct PopoverView: View {
         .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 8))
     }
 
-    private func detailRow(_ title: String, _ value: String) -> some View {
+    func detailRow(_ title: String, _ value: String) -> some View {
         HStack {
             Text(title)
                 .font(.caption)
