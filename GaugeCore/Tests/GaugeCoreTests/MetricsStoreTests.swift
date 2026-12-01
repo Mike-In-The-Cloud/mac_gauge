@@ -67,6 +67,13 @@ import Testing
     #expect(store.powerHistory == [4.75, 2])
 }
 
+@Test @MainActor func powerHistoryPrefersPackageThenSystem() {
+    let store = MetricsStore()
+    store.apply(Snapshot(power: PowerSample(cpuWatts: 2, gpuWatts: 1, packageWatts: 4, systemWatts: 9)))
+    store.apply(Snapshot(power: PowerSample(cpuWatts: 2, gpuWatts: 1, systemWatts: 9)))
+    #expect(store.powerHistory == [4, 9])
+}
+
 @Test @MainActor func emptyFansAppendNothing() {
     let store = MetricsStore()
     store.apply(Snapshot(fans: []))
