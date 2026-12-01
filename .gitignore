@@ -1,6 +1,10 @@
 # Local design / planning docs (not tracked)
 docs/
 
+# Subagent worktrees and SDD scratch
+.worktrees/
+.superpowers/
+
 # Xcode
 #
 # gitignore contributors: remember to update Global/Xcode.gitignore, Objective-C.gitignore & Swift.gitignore
