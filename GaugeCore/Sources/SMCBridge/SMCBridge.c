@@ -150,6 +150,31 @@ int SMCBridgeReadKey(SMCBridgeConnection *connection, const char key[4], char da
     return 0;
 }
 
+int SMCBridgeReadKnownKey(SMCBridgeConnection *connection, const char key[4], uint32_t size, uint8_t *out_bytes) {
+    SMCKeyData_t input;
+    SMCKeyData_t output;
+    int rc;
+
+    if (connection == NULL || connection->connect == IO_OBJECT_NULL || key == NULL || out_bytes == NULL ||
+        size == 0 || size > sizeof(output.bytes)) {
+        return -1;
+    }
+
+    memset(&input, 0, sizeof(input));
+    memset(&output, 0, sizeof(output));
+    input.key = smc_key_code(key);
+    input.keyInfo.dataSize = size;
+    input.data8 = SMCCommandReadBytes;
+
+    rc = smc_call(connection->connect, &input, &output);
+    if (rc != KERN_SUCCESS) {
+        return rc;
+    }
+
+    memcpy(out_bytes, output.bytes, size);
+    return 0;
+}
+
 int SMCBridgeKeyCount(SMCBridgeConnection *connection, uint32_t *out_count) {
     char data_type[5];
     uint8_t bytes[32];

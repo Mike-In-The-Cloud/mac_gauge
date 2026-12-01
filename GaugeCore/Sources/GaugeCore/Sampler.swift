@@ -202,6 +202,7 @@ public actor Sampler {
         if pendingWake {
             cpu.reset()
             power?.reset()
+            temperatures?.reset()
             pendingWake = false
         }
     }
