@@ -5,6 +5,7 @@ import SwiftUI
 struct PopoverView: View {
     @Bindable var store: MetricsStore
     var login: LaunchAtLoginModel
+    @Bindable var settings: GaugeSettings
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {

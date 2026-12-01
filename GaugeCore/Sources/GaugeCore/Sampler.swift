@@ -43,7 +43,7 @@ public actor Sampler {
     private let temperatures: (any TemperatureReadingSource)?
     private let power: (any PowerReadingSource)?
     private let thermal: (any ThermalReadingSource)?
-    private let interval: Duration
+    public private(set) var interval: Duration
     private var paused = false
     private var pendingWake = false
     private var appliedGeneration: UInt64 = 0
@@ -175,6 +175,12 @@ public actor Sampler {
             paused = false
             pendingWake = true
         }
+    }
+
+    /// Takes effect from the next sleep in `run`.
+    public func setInterval(_ interval: Duration) {
+        guard interval > .zero else { return }
+        self.interval = interval
     }
 
     public func setPaused(_ paused: Bool) {

@@ -1,3 +1,5 @@
+import Foundation
+
 public enum LabelFormatter {
     public static func percent(_ fraction: Double) -> String {
         let n = Int((fraction * 100).rounded())
@@ -42,6 +44,24 @@ public enum LabelFormatter {
     public static func memoryPercent(used: UInt64, total: UInt64) -> String {
         guard total > 0 else { return "\u{2013}" }
         return percent(Double(used) / Double(total))
+    }
+
+    /// Whole degrees in `unit`, for example `35°` or `95°F`. A dash when unknown.
+    public static func temperature(_ celsius: Double?, unit: TemperatureUnit = .celsius) -> String {
+        guard let celsius else { return "\u{2013}" }
+        switch unit {
+        case .celsius: return "\(Int(celsius.rounded()))°"
+        case .fahrenheit: return "\(Int((celsius * 9 / 5 + 32).rounded()))°F"
+        }
+    }
+
+    /// How long ago `date` was: `now`, `5 s ago`, or `2 min ago`.
+    public static func ago(_ date: Date?, now: Date) -> String {
+        guard let date else { return "waiting" }
+        let seconds = max(0, Int(now.timeIntervalSince(date)))
+        if seconds < 1 { return "now" }
+        if seconds < 60 { return "\(seconds) s ago" }
+        return "\(seconds / 60) min ago"
     }
 
     public static func menuBar(_ snapshot: Snapshot) -> String {

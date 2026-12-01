@@ -3,6 +3,7 @@ import SwiftUI
 
 struct MenuBarLabelView: View {
     @Bindable var store: MetricsStore
+    @Bindable var settings: GaugeSettings
 
     var body: some View {
         menuBarSentence

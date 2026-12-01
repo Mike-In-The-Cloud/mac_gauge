@@ -1,3 +1,4 @@
+import Foundation
 import Observation
 
 @MainActor
@@ -10,6 +11,7 @@ public final class MetricsStore {
     public private(set) var fanHistory: [Double]
     /// CPU plus GPU watts.
     public private(set) var powerHistory: [Double]
+    public private(set) var lastUpdate: Date?
     public static let historyCapacity = 60
 
     public var label: String { LabelFormatter.menuBar(snapshot) }
@@ -25,6 +27,7 @@ public final class MetricsStore {
 
     public func apply(_ snapshot: Snapshot) {
         self.snapshot = snapshot
+        lastUpdate = snapshot.timestamp
         if let fraction = snapshot.cpu?.busyFraction {
             cpuHistory = appended(fraction, to: cpuHistory)
         }
