@@ -10,7 +10,15 @@ let package = Package(
     ],
     targets: [
         .target(name: "SMCBridge", publicHeadersPath: "include"),
-        .target(name: "GaugeCore", dependencies: ["SMCBridge"]),
+        .target(
+            name: "IOReportBridge",
+            publicHeadersPath: "include",
+            linkerSettings: [
+                .linkedLibrary("IOReport"),
+                .linkedFramework("CoreFoundation"),
+            ]
+        ),
+        .target(name: "GaugeCore", dependencies: ["SMCBridge", "IOReportBridge"]),
         .executableTarget(name: "gauge-probe", dependencies: ["GaugeCore"]),
         .testTarget(name: "GaugeCoreTests", dependencies: ["GaugeCore"]),
     ]

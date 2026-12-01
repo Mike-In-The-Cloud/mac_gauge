@@ -76,7 +76,7 @@ public actor Sampler {
         self.gpu = GPUReader()
         self.fan = FanReader()
         self.temperatures = TemperatureReader()
-        self.power = nil
+        self.power = PowerReader()
         self.thermal = nil
         self.interval = .seconds(2)
     }
