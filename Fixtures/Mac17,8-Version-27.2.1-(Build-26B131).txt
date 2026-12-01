@@ -1,0 +1,70 @@
+GPU
+[0] Alloc system memory: 2918121472
+[0] Allocated PB Size: 88080384
+[0] Device Utilization %: 37
+[0] In use system memory: 556892160
+[0] In use system memory (driver): 0
+[0] Renderer Utilization %: 37
+[0] SplitSceneCount: 0
+[0] TiledSceneBytes: 1802240
+[0] Tiler Utilization %: 33
+[0] lastRecoveryTime: 0
+[0] recoveryCount: 0
+
+Fans
+F0Ac flt 0.0
+F0CR ui16 nil
+F0Dc flt 0.0
+F0HR hex_ nil
+F0LR hex_ nil
+F0MH hex_ nil
+F0MR hex_ nil
+F0Mn flt 1350.0
+F0Mx flt 5349.0
+F0PC flt 0.0
+F0PV flt 0.0
+F0Rn hex_ nil
+F0Rs hex_ nil
+F0S0 hex_ nil
+F0S1 hex_ nil
+F0S2 hex_ nil
+F0S3 hex_ nil
+F0S4 hex_ nil
+F0S5 hex_ nil
+F0S6 hex_ nil
+F0S7 hex_ nil
+F0SR hex_ nil
+F0St ui8 3.0
+F0Tg flt 0.0
+F0md ui8 0.0
+F1Ac flt 0.0
+F1CR ui16 nil
+F1Dc flt 0.0
+F1Mn flt 1350.0
+F1Mx flt 5777.0
+F1PC flt 0.0
+F1PV flt 0.0
+F1Rn hex_ nil
+F1Rs hex_ nil
+F1S0 hex_ nil
+F1S1 hex_ nil
+F1S2 hex_ nil
+F1S3 hex_ nil
+F1S4 hex_ nil
+F1S5 hex_ nil
+F1S6 hex_ nil
+F1S7 hex_ nil
+F1St ui8 3.0
+F1Tg flt 0.0
+F1md ui8 0.0
+FBAD hex_ nil
+FEna hex_ nil
+FNum ui8 2.0
+FPSt ui8 0.0
+FRev ui8 5.0
+FVer ui8 2.0
+
+CPU: CPUSample(busyFraction: nil, clusters: [GaugeCore.CPUCluster(name: "Super", logicalCPUCount: 6, busyFraction: nil), GaugeCore.CPUCluster(name: "Performance", logicalCPUCount: 12, busyFraction: nil)])
+RAM: MemorySample(usedBytes: 15525445632, totalBytes: 25769803776, pressure: GaugeCore.MemoryPressure.normal)
+GPU: 0.0
+Fan: [GaugeCore.FanReading(index: 0, actualRPM: 0.0, minimumRPM: Optional(1350.0), maximumRPM: Optional(5349.0), targetRPM: Optional(0.0)), GaugeCore.FanReading(index: 1, actualRPM: 0.0, minimumRPM: Optional(1350.0), maximumRPM: Optional(5777.0), targetRPM: Optional(0.0))]

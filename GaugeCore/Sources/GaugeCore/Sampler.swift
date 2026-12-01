@@ -23,21 +23,7 @@ public protocol FanReadingSource: Sendable {
 extension CPUReader: CPUReading {}
 extension MemoryReader: MemoryReading {}
 extension GPUReader: GPUReading {}
-
-/// The fan stub still returns RPM numbers. `Snapshot.fans` stores `FanReading`.
-private struct LiveFanSource: FanReadingSource {
-    private let reader = FanReader()
-
-    func read() throws -> [FanReading] {
-        try reader.read().enumerated().map { index, rpm in
-            FanReading(index: index, actualRPM: rpm)
-        }
-    }
-
-    func reset() {
-        reader.reset()
-    }
-}
+extension FanReader: FanReadingSource {}
 
 public actor Sampler {
     private let cpu: any CPUReading
@@ -66,7 +52,7 @@ public actor Sampler {
         self.cpu = CPUReader()
         self.memory = MemoryReader()
         self.gpu = GPUReader()
-        self.fan = LiveFanSource()
+        self.fan = FanReader()
         self.interval = .seconds(2)
     }
 
