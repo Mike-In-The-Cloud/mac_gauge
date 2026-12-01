@@ -106,7 +106,7 @@ struct PopoverView: View {
 
     private func optionalRPM(_ rpm: Double?) -> String {
         guard let rpm else { return "\u{2013}" }
-        return rpmText(rpm)
+        return "\(Int(rpm.rounded())) rpm"
     }
 }
 
