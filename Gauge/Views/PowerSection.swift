@@ -12,7 +12,10 @@ extension PopoverView {
             chart: chart(
                 "Power",
                 store.powerHistory,
-                domain: 0...max(10, store.powerHistory.max() ?? 0),
+                domain: 0...ChartScale.upperBound(
+                    for: store.powerHistory,
+                    steps: [5, 10, 20, 50, 100, max(100, store.powerHistory.max() ?? 0)]
+                ),
                 color: Theme.power,
                 format: ChartFormat.watts
             )

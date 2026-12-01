@@ -1,7 +1,19 @@
 import GaugeCore
+import Observation
 import SwiftUI
 
+/// The measured card height. A `ScrollView` has no ideal height, so without it the popover window collapses the cards to zero.
+@MainActor
+@Observable
+final class PopoverLayout {
+    static let shared = PopoverLayout()
+    static let maxHeight: CGFloat = 640
+    var contentHeight: CGFloat = 0
+}
+
 struct PopoverView: View {
+    private let layout = PopoverLayout.shared
+
     @Bindable var store: MetricsStore
     @Bindable var settings: GaugeSettings
 
@@ -21,9 +33,12 @@ struct PopoverView: View {
                 }
                 .padding(.horizontal, 14)
                 .padding(.bottom, 12)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
+                    layout.contentHeight = height
+                }
             }
             .scrollBounceBehavior(.basedOnSize)
-            .frame(maxHeight: 640)
+            .frame(height: min(layout.contentHeight, PopoverLayout.maxHeight))
             Divider()
             PopoverFooter(settings: settings)
                 .padding(.horizontal, 14)
@@ -81,17 +96,18 @@ struct PopoverView: View {
         }
     }
 
+    /// Without a `domain`, a percent chart zooms to 20%, 50% or 100% to fit its values.
     func chart(
         _ key: String,
         _ values: [Double],
-        domain: ClosedRange<Double> = 0...1,
+        domain: ClosedRange<Double>? = nil,
         color: Color,
         format: @escaping (Double) -> String
     ) -> HistoryChart {
         HistoryChart(
             key: key,
             values: values,
-            domain: domain,
+            domain: domain ?? 0...ChartScale.upperBound(for: values),
             color: color,
             interval: settings.interval,
             format: format

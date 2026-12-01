@@ -90,7 +90,7 @@ struct HistoryChart: View {
         .overlay(alignment: .topTrailing) {
             caption(hovered.map(readout) ?? values.max().map { "max \(format($0))" })
         }
-        .frame(height: 24)
+        .frame(height: 44)
         .accessibilityLabel("History")
     }
 
