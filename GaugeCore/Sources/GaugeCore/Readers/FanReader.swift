@@ -57,7 +57,7 @@ public final class FanReader: Reader, @unchecked Sendable {
         return decodedNumber(value)
     }
 
-    /// `ui8`, big-endian `flt`, and big-endian `fpe2` (`UInt16 / 256`). Unknown types return nil.
+    /// `ui8`, little-endian `flt`, and big-endian `fpe2` (`UInt16 / 256`). Unknown types return nil.
     private func decodedNumber(_ value: SMCValue) -> Double? {
         switch normalizedType(value.type) {
         case "ui8":
@@ -65,7 +65,10 @@ public final class FanReader: Reader, @unchecked Sendable {
             return Double(byte)
         case "flt":
             guard value.bytes.count >= 4 else { return nil }
-            let bits = value.bytes.prefix(4).reduce(UInt32(0)) { ($0 << 8) | UInt32($1) }
+            let bytes = value.bytes.prefix(4)
+            let bits = bytes.enumerated().reduce(UInt32(0)) { partial, item in
+                partial | (UInt32(item.element) << (item.offset * 8))
+            }
             return Double(Float(bitPattern: bits))
         case "fpe2":
             guard value.bytes.count >= 2 else { return nil }

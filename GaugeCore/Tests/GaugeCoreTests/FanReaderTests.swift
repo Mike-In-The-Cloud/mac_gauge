@@ -74,6 +74,16 @@ import Testing
         ])
     }
 
+    @Test func littleEndianFltBytesDecodeTo1350() throws {
+        let smc = DictionarySMC(values: [
+            "FNum": ui8(1),
+            "F0Ac": SMCValue(type: "flt", bytes: Data([0x00, 0xc0, 0xa8, 0x44])),
+        ])
+        #expect(try FanReader(smc).read() == [
+            FanReading(index: 0, actualRPM: 1350),
+        ])
+    }
+
     @Test func paddedFloatTypeCodeStillDecodes() throws {
         var value = flt(2400)
         value.type = "flt "
@@ -105,10 +115,10 @@ private func ui8(_ value: UInt8) -> SMCValue {
 private func flt(_ value: Float) -> SMCValue {
     let bits = value.bitPattern
     return SMCValue(type: "flt", bytes: Data([
-        UInt8((bits >> 24) & 0xFF),
-        UInt8((bits >> 16) & 0xFF),
-        UInt8((bits >> 8) & 0xFF),
         UInt8(bits & 0xFF),
+        UInt8((bits >> 8) & 0xFF),
+        UInt8((bits >> 16) & 0xFF),
+        UInt8((bits >> 24) & 0xFF),
     ]))
 }
 
