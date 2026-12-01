@@ -48,6 +48,61 @@ import Testing
     #expect(cpu.resetLog == [false, true])
 }
 
+@Test func staleSleepAfterAppliedWakeDoesNotPauseAndResetsCPU() async throws {
+    let cpu = ScriptedCPU([CPUSample(busyFraction: 0.55)])
+    let log = SnapshotLog()
+    let sampler = Sampler(
+        cpu: cpu,
+        memory: ScriptedMemory([MemorySample(usedBytes: 1, totalBytes: 2)]),
+        gpu: ScriptedGPU([0.1]),
+        fan: ScriptedFan([[FanReading(index: 0, actualRPM: 0)]]),
+        interval: .seconds(30)
+    )
+
+    let sleep = sampler.record(.sleep)
+    let wake = sampler.record(.wake)
+    await sampler.apply(wake)
+    await sampler.apply(sleep)
+
+    let task = Task {
+        await sampler.run { log.append($0) }
+    }
+
+    try await Task.sleep(for: .milliseconds(500))
+    #expect(log.count == 1)
+    #expect(log.all.first?.cpu?.busyFraction == 0.55)
+    #expect(cpu.resetLog == [true])
+
+    task.cancel()
+    await task.value
+}
+
+@Test func queuedSleepThenWakeResetsCPUBeforeTheNextSample() async throws {
+    let cpu = ScriptedCPU([CPUSample(busyFraction: 0.33)])
+    let log = SnapshotLog()
+    let sampler = Sampler(
+        cpu: cpu,
+        memory: ScriptedMemory([MemorySample(usedBytes: 1, totalBytes: 2)]),
+        gpu: ScriptedGPU([0.1]),
+        fan: ScriptedFan([[FanReading(index: 0, actualRPM: 0)]]),
+        interval: .seconds(30)
+    )
+
+    sampler.record(.sleep)
+    sampler.record(.wake)
+
+    let task = Task {
+        await sampler.run { log.append($0) }
+    }
+
+    try await Task.sleep(for: .milliseconds(500))
+    #expect(log.count == 1)
+    #expect(cpu.resetLog == [true])
+
+    task.cancel()
+    await task.value
+}
+
 @Test func runEmitsASnapshotBeforeTheInterval() async throws {
     let log = SnapshotLog()
     let sampler = Sampler(

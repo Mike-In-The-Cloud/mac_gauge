@@ -11,17 +11,14 @@ final class SleepObserver {
             object: nil,
             queue: .main
         ) { _ in
-            Task { await sampler.setPaused(true) }
+            sampler.record(.sleep)
         })
         tokens.append(center.addObserver(
             forName: NSWorkspace.didWakeNotification,
             object: nil,
             queue: .main
         ) { _ in
-            Task {
-                await sampler.noteWake()
-                await sampler.setPaused(false)
-            }
+            sampler.record(.wake)
         })
     }
 

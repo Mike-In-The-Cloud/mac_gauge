@@ -18,7 +18,7 @@ public final class FanReader: Reader, @unchecked Sendable {
     public func read() throws -> [FanReading] {
         let countValue = try smc.readKey("FNum")
         guard let count = fanCount(from: countValue) else {
-            return []
+            throw ReaderError.notFound("FNum")
         }
 
         var readings: [FanReading] = []

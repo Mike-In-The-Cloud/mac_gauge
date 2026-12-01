@@ -25,12 +25,14 @@ import Testing
         }
     }
 
-    @Test func unknownFanCountTypeReturnsNoFans() throws {
+    @Test func unknownFanCountTypeReturnsNoFans() {
         let smc = DictionarySMC(values: [
             "FNum": SMCValue(type: "unkn", bytes: Data([2])),
             "F0Ac": flt(2400),
         ])
-        #expect(try FanReader(smc).read() == [])
+        #expect(throws: ReaderError.notFound("FNum")) {
+            try FanReader(smc).read()
+        }
     }
 
     @Test func unknownActualTypeOmitsThatFan() throws {
