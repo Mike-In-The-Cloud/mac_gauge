@@ -43,7 +43,8 @@ private let dot = "\u{00B7}"
         gpuBusyFraction: 0.04,
         fans: [FanReading(index: 0, actualRPM: 0)]
     )
-    #expect(LabelFormatter.menuBar(snapshot) == "CPU 12% \(dot) RAM 18G \(dot) GPU 4% \(dot) off")
+    #expect(LabelFormatter.memoryPercent(used: 18 * 1_073_741_824, total: 24 * 1_073_741_824) == "75%")
+    #expect(LabelFormatter.menuBar(snapshot) == "CPU 12% \(dot) RAM 50% \(dot) GPU 4% \(dot) off")
 }
 
 @Test func menuBarAllNil() {

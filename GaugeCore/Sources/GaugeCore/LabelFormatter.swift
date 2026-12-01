@@ -26,9 +26,21 @@ public enum LabelFormatter {
         return "\(Int(maxRPM.rounded())) rpm"
     }
 
+    /// Used and installed memory, for example `16G/24G`. Used alone when the total is unknown.
+    public static func memoryUsage(used: UInt64, total: UInt64) -> String {
+        guard total > 0 else { return gigabytes(used) }
+        return "\(gigabytes(used))/\(gigabytes(total))"
+    }
+
+    /// Used memory as a percentage of the memory installed in the machine.
+    public static func memoryPercent(used: UInt64, total: UInt64) -> String {
+        guard total > 0 else { return "\u{2013}" }
+        return percent(Double(used) / Double(total))
+    }
+
     public static func menuBar(_ snapshot: Snapshot) -> String {
         let cpu = snapshot.cpu?.busyFraction.map(percent) ?? "\u{2013}"
-        let ram = snapshot.memory.map { gigabytes($0.usedBytes) } ?? "\u{2013}"
+        let ram = snapshot.memory.map { memoryPercent(used: $0.usedBytes, total: $0.totalBytes) } ?? "\u{2013}"
         let gpu = snapshot.gpuBusyFraction.map(percent) ?? "\u{2013}"
         let dot = "\u{00B7}"
         return "CPU \(cpu) \(dot) RAM \(ram) \(dot) GPU \(gpu) \(dot) \(fanToken(snapshot.fans))"
