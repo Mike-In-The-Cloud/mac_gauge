@@ -1,12 +1,65 @@
+import Darwin
 import Foundation
+import os
 
-/// App + wired + compressed via `host_statistics64`. Stub until milestone 1.
+/// App + wired + compressed via `host_statistics64`, plus the latest memory-pressure event.
 public final class MemoryReader: Reader, @unchecked Sendable {
     public typealias Value = MemorySample
 
-    public init() {}
+    private let pressure = OSAllocatedUnfairLock<MemoryPressure>(initialState: .normal)
+    private let pressureSource: any DispatchSourceMemoryPressure
+
+    public init() {
+        let source = DispatchSource.makeMemoryPressureSource(
+            eventMask: [.normal, .warning, .critical],
+            queue: DispatchQueue(label: "GaugeCore.MemoryReader.pressure", qos: .utility)
+        )
+        pressureSource = source
+        source.setEventHandler { [weak self] in
+            let level = Self.pressureLevel(source.data)
+            self?.pressure.withLock { $0 = level }
+        }
+        source.resume()
+    }
+
+    deinit {
+        pressureSource.cancel()
+    }
 
     public func read() throws -> MemorySample {
-        throw ReaderError.notImplemented("MemoryReader")
+        let host = mach_host_self()
+        defer { mach_port_deallocate(mach_task_self_, host) }
+
+        var stats = vm_statistics64()
+        // `HOST_VM_INFO64_COUNT` is a sizeof macro Swift does not import.
+        var count = mach_msg_type_number_t(
+            MemoryLayout<vm_statistics64_data_t>.size / MemoryLayout<integer_t>.size
+        )
+        let result = withUnsafeMutablePointer(to: &stats) {
+            $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) {
+                host_statistics64(host, HOST_VM_INFO64, $0, &count)
+            }
+        }
+        guard result == KERN_SUCCESS else { throw ReaderError.mach(result) }
+
+        let counts = MemoryPageCounts(
+            internalPages: UInt64(stats.internal_page_count),
+            purgeablePages: UInt64(stats.purgeable_count),
+            wiredPages: UInt64(stats.wire_count),
+            compressedPages: UInt64(stats.compressor_page_count)
+        )
+        return MemorySample(
+            usedBytes: MemoryMath.usedBytes(counts, pageSize: UInt64(vm_kernel_page_size)),
+            totalBytes: ProcessInfo.processInfo.physicalMemory,
+            pressure: pressure.withLock { $0 }
+        )
+    }
+
+    private static func pressureLevel(
+        _ event: DispatchSource.MemoryPressureEvent
+    ) -> MemoryPressure {
+        if event.contains(.critical) { return .critical }
+        if event.contains(.warning) { return .warning }
+        return .normal
     }
 }
