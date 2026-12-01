@@ -4,8 +4,8 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
-swift build --package-path GaugeCore
-BIN="$(swift build --package-path GaugeCore --show-bin-path)"
+swift build --package-path GaugeCore -c release
+BIN="$(swift build --package-path GaugeCore -c release --show-bin-path)"
 
 rm -rf build/Gauge.app
 mkdir -p build/Gauge.app/Contents/MacOS
@@ -97,7 +97,7 @@ if [[ -n "$swiftui_plugin" ]]; then
 	)
 fi
 
-swiftc -parse-as-library \
+swiftc -parse-as-library -O \
 	-sdk "$SDK" \
 	-module-name Gauge \
 	-I "$BIN" \
