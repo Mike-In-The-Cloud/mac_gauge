@@ -58,6 +58,15 @@ import Testing
     #expect(store.fanHistory == [2400])
 }
 
+@Test @MainActor func powerHistoryCombinesCPUAndGPU() {
+    let store = MetricsStore()
+    store.apply(Snapshot(power: PowerSample(cpuWatts: 3.5, gpuWatts: 1.25, batteryWatts: -9)))
+    store.apply(Snapshot(power: PowerSample(cpuWatts: nil, gpuWatts: 2, batteryWatts: nil)))
+    store.apply(Snapshot(power: PowerSample(batteryWatts: 12)))
+    store.apply(Snapshot())
+    #expect(store.powerHistory == [4.75, 2])
+}
+
 @Test @MainActor func emptyFansAppendNothing() {
     let store = MetricsStore()
     store.apply(Snapshot(fans: []))
