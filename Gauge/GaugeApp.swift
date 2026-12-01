@@ -7,14 +7,14 @@ struct GaugeApp: App {
 
     var body: some Scene {
         MenuBarExtra {
-            PopoverView(store: session.store, login: session.login, settings: session.settings)
+            PopoverView(store: session.store, settings: session.settings)
         } label: {
             MenuBarLabelView(store: session.store, settings: session.settings)
         }
         .menuBarExtraStyle(.window)
 
         Settings {
-            SettingsView(settings: session.settings)
+            SettingsView(settings: session.settings, login: session.login)
         }
     }
 }

@@ -4,9 +4,13 @@ import SwiftUI
 
 struct SettingsView: View {
     @Bindable var settings: GaugeSettings
+    let login: LaunchAtLoginModel
 
     var body: some View {
         Form {
+            Section("General") {
+                LaunchAtLoginToggle(login: login)
+            }
             Section("Menu bar") {
                 ForEach(orderedSegments, id: \.self, content: segmentRow)
             }

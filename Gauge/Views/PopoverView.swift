@@ -3,7 +3,6 @@ import SwiftUI
 
 struct PopoverView: View {
     @Bindable var store: MetricsStore
-    var login: LaunchAtLoginModel
     @Bindable var settings: GaugeSettings
 
     var body: some View {
@@ -26,7 +25,7 @@ struct PopoverView: View {
             .scrollBounceBehavior(.basedOnSize)
             .frame(maxHeight: 640)
             Divider()
-            PopoverFooter(login: login, settings: settings)
+            PopoverFooter(settings: settings)
                 .padding(.horizontal, 14)
                 .padding(.vertical, 8)
         }

@@ -34,29 +34,16 @@ final class LaunchAtLoginModel {
 
 struct LaunchAtLoginToggle: View {
     @Bindable var login: LaunchAtLoginModel
-    /// A small switch with a short label and no status captions; pair it with `LaunchAtLoginStatus`.
-    var compact = false
 
     var body: some View {
-        if compact {
-            toggle("Login")
-                .toggleStyle(.switch)
-                .controlSize(.mini)
-                .font(.caption)
-                .help("Launch Gauge at login")
-        } else {
-            VStack(alignment: .leading, spacing: 4) {
-                toggle("Launch at login")
-                LaunchAtLoginStatus(login: login)
-            }
+        VStack(alignment: .leading, spacing: 4) {
+            Toggle("Open at login", isOn: $login.isOn)
+                .onChange(of: login.isOn) { _, newValue in
+                    login.setEnabled(newValue)
+                }
+                .help("Start Gauge automatically when you sign in to your Mac")
+            LaunchAtLoginStatus(login: login)
         }
-    }
-
-    private func toggle(_ title: String) -> some View {
-        Toggle(title, isOn: $login.isOn)
-            .onChange(of: login.isOn) { _, newValue in
-                login.setEnabled(newValue)
-            }
     }
 }
 
