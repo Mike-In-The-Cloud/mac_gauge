@@ -5,12 +5,19 @@ struct LaunchAtLoginToggle: View {
     @State private var isOn = SMAppService.mainApp.status == .enabled
     @State private var statusMessage: String?
 
+    private static let approvalCaption = "Allow in System Settings \u{2192} General \u{2192} Login Items"
+
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Toggle("Launch at login", isOn: $isOn)
                 .onChange(of: isOn) { _, newValue in
                     setLaunchAtLogin(newValue)
                 }
+            if SMAppService.mainApp.status == .requiresApproval {
+                Text(Self.approvalCaption)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
             if let statusMessage {
                 Text(statusMessage)
                     .font(.caption)
