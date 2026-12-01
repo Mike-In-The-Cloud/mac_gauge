@@ -34,15 +34,39 @@ final class LaunchAtLoginModel {
 
 struct LaunchAtLoginToggle: View {
     @Bindable var login: LaunchAtLoginModel
+    /// A small switch with a short label and no status captions; pair it with `LaunchAtLoginStatus`.
+    var compact = false
+
+    var body: some View {
+        if compact {
+            toggle("Login")
+                .toggleStyle(.switch)
+                .controlSize(.mini)
+                .font(.caption)
+                .help("Launch Gauge at login")
+        } else {
+            VStack(alignment: .leading, spacing: 4) {
+                toggle("Launch at login")
+                LaunchAtLoginStatus(login: login)
+            }
+        }
+    }
+
+    private func toggle(_ title: String) -> some View {
+        Toggle(title, isOn: $login.isOn)
+            .onChange(of: login.isOn) { _, newValue in
+                login.setEnabled(newValue)
+            }
+    }
+}
+
+struct LaunchAtLoginStatus: View {
+    let login: LaunchAtLoginModel
 
     private static let approvalCaption = "Allow in System Settings \u{2192} General \u{2192} Login Items"
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Toggle("Launch at login", isOn: $login.isOn)
-                .onChange(of: login.isOn) { _, newValue in
-                    login.setEnabled(newValue)
-                }
+        Group {
             if login.serviceStatus == .requiresApproval {
                 Text(Self.approvalCaption)
                     .font(.caption)

@@ -115,6 +115,46 @@ public enum LabelFormatter {
         }
     }
 
+    /// True when no sample has arrived, or the last one is older than three intervals.
+    public static func isStale(lastUpdate: Date?, now: Date, interval: Int) -> Bool {
+        guard let lastUpdate else { return true }
+        return now.timeIntervalSince(lastUpdate) > Double(3 * max(interval, 1))
+    }
+
+    /// The span a full history covers, for example `Last 2 min` or `Last 30 s`.
+    public static func historyWindow(samples: Int, interval: Int) -> String {
+        let seconds = samples * interval
+        if seconds >= 60, seconds % 60 == 0 { return "Last \(seconds / 60) min" }
+        return "Last \(seconds) s"
+    }
+
+    /// Where the power goes: `Adapter 28 W → Mac 16 W → Battery +12 W` on the adapter,
+    /// `Battery −8 W → Mac 8 W` on battery. Nil when neither source is known.
+    public static func powerFlow(_ power: PowerSample) -> String? {
+        let arrow = " \u{2192} "
+        let mac = power.systemWatts.map { "Mac \(wholeWatts($0))" }
+        if let adapter = power.adapterWatts, adapter > 0 {
+            let battery = power.batteryWatts.map { "Battery \(signedWatts($0))" }
+            return (["Adapter \(wholeWatts(adapter))", mac, battery].compactMap { $0 }).joined(separator: arrow)
+        }
+        if let battery = power.batteryWatts, battery < 0 {
+            return (["Battery \(signedWatts(battery))", mac].compactMap { $0 }).joined(separator: arrow)
+        }
+        return nil
+    }
+
+    private static func wholeWatts(_ watts: Double) -> String {
+        "\(Int(watts.rounded())) W"
+    }
+
+    /// `+12 W`, `−8 W` with a true minus sign, or `0 W`.
+    private static func signedWatts(_ watts: Double) -> String {
+        let whole = Int(watts.rounded())
+        if whole > 0 { return "+\(whole) W" }
+        if whole < 0 { return "\u{2212}\(-whole) W" }
+        return "0 W"
+    }
+
     public static func menuBar(_ snapshot: Snapshot) -> String {
         let cpu = snapshot.cpu?.busyFraction.map(percent) ?? "\u{2013}"
         let ram = snapshot.memory.map { memoryPercent(used: $0.usedBytes, total: $0.totalBytes) } ?? "\u{2013}"

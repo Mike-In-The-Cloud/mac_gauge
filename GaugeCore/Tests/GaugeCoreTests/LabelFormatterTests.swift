@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import GaugeCore
 
@@ -51,6 +52,51 @@ private let dot = "\u{00B7}"
     )
     #expect(LabelFormatter.memoryPercent(used: 18 * 1_073_741_824, total: 24 * 1_073_741_824) == "75%")
     #expect(LabelFormatter.menuBar(snapshot) == "CPU 12% \(dot) RAM 50% \(dot) GPU 4% \(dot) off")
+}
+
+@Test func staleWhenNeverUpdated() {
+    #expect(LabelFormatter.isStale(lastUpdate: nil, now: .now, interval: 2))
+}
+
+@Test func staleAfterThreeIntervals() {
+    let now = Date(timeIntervalSince1970: 1_000)
+    #expect(!LabelFormatter.isStale(lastUpdate: now.addingTimeInterval(-6), now: now, interval: 2))
+    #expect(LabelFormatter.isStale(lastUpdate: now.addingTimeInterval(-6.5), now: now, interval: 2))
+    #expect(!LabelFormatter.isStale(lastUpdate: now.addingTimeInterval(-14), now: now, interval: 5))
+    #expect(LabelFormatter.isStale(lastUpdate: now.addingTimeInterval(-16), now: now, interval: 5))
+}
+
+@Test func historyWindowInMinutesOrSeconds() {
+    #expect(LabelFormatter.historyWindow(samples: 60, interval: 1) == "Last 1 min")
+    #expect(LabelFormatter.historyWindow(samples: 60, interval: 2) == "Last 2 min")
+    #expect(LabelFormatter.historyWindow(samples: 60, interval: 5) == "Last 5 min")
+    #expect(LabelFormatter.historyWindow(samples: 30, interval: 1) == "Last 30 s")
+}
+
+@Test func powerFlowWhileCharging() {
+    let power = PowerSample(systemWatts: 16.2, adapterWatts: 28.4, batteryWatts: 12.1)
+    #expect(LabelFormatter.powerFlow(power) == "Adapter 28 W \u{2192} Mac 16 W \u{2192} Battery +12 W")
+}
+
+@Test func powerFlowOnAdapterWithoutBattery() {
+    let power = PowerSample(systemWatts: 9, adapterWatts: 30)
+    #expect(LabelFormatter.powerFlow(power) == "Adapter 30 W \u{2192} Mac 9 W")
+}
+
+@Test func powerFlowWhileDischarging() {
+    let power = PowerSample(systemWatts: 8.3, adapterWatts: 0, batteryWatts: -8.2)
+    #expect(LabelFormatter.powerFlow(power) == "Battery \u{2212}8 W \u{2192} Mac 8 W")
+}
+
+@Test func powerFlowSkipsMissingMac() {
+    #expect(LabelFormatter.powerFlow(PowerSample(batteryWatts: -5)) == "Battery \u{2212}5 W")
+    #expect(LabelFormatter.powerFlow(PowerSample(adapterWatts: 20, batteryWatts: 0.2)) == "Adapter 20 W \u{2192} Battery 0 W")
+}
+
+@Test func powerFlowNilWithoutSource() {
+    #expect(LabelFormatter.powerFlow(PowerSample()) == nil)
+    #expect(LabelFormatter.powerFlow(PowerSample(cpuWatts: 3, systemWatts: 10)) == nil)
+    #expect(LabelFormatter.powerFlow(PowerSample(adapterWatts: 0, batteryWatts: 0)) == nil)
 }
 
 @Test func menuBarAllNil() {
