@@ -35,14 +35,25 @@ final class LaunchAtLoginModel {
 struct LaunchAtLoginToggle: View {
     @Bindable var login: LaunchAtLoginModel
 
-    private static let approvalCaption = "Allow in System Settings \u{2192} General \u{2192} Login Items"
-
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Toggle("Launch at login", isOn: $login.isOn)
+            Toggle("Open at login", isOn: $login.isOn)
                 .onChange(of: login.isOn) { _, newValue in
                     login.setEnabled(newValue)
                 }
+                .help("Start Gauge automatically when you sign in to your Mac")
+            LaunchAtLoginStatus(login: login)
+        }
+    }
+}
+
+struct LaunchAtLoginStatus: View {
+    let login: LaunchAtLoginModel
+
+    private static let approvalCaption = "Allow in System Settings \u{2192} General \u{2192} Login Items"
+
+    var body: some View {
+        Group {
             if login.serviceStatus == .requiresApproval {
                 Text(Self.approvalCaption)
                     .font(.caption)
