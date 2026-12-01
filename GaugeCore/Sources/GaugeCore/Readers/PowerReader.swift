@@ -2,13 +2,15 @@ import Foundation
 import IOKit
 import IOReportBridge
 
-/// One IOReport "Energy Model" channel delta.
+/// One IOReport channel delta. `group` is "Energy Model" or "CLPC".
 public struct EnergyChannel: Sendable, Equatable {
+    public var group: String
     public var name: String
     public var unit: String
     public var value: Int64
 
-    public init(name: String, unit: String, value: Int64) {
+    public init(group: String = "Energy Model", name: String, unit: String, value: Int64) {
+        self.group = group
         self.name = name
         self.unit = unit
         self.value = value
@@ -55,7 +57,17 @@ public struct EnergyRate: Sendable, Equatable {
     }
 }
 
-/// CPU and GPU from IOReport energy counters, battery from `AppleSmartBattery`.
+/// Watts per rail for one sample interval.
+public struct EnergyWatts: Sendable, Equatable {
+    public var cpu: Double?
+    public var gpu: Double?
+    public var ane: Double?
+    public var dram: Double?
+    public var package: Double?
+}
+
+/// CPU, GPU, ANE, DRAM and package from AppleCLPC counters, falling back to the IOReport
+/// "Energy Model" for CPU and GPU; system and adapter from the SMC; battery from `AppleSmartBattery`.
 public final class PowerReader: PowerReadingSource, @unchecked Sendable {
     private static let channelCapacity: Int32 = 512
 
@@ -65,9 +77,10 @@ public final class PowerReader: PowerReadingSource, @unchecked Sendable {
     private let origin: ContinuousClock.Instant
     private var cpuRate = EnergyRate()
     private var gpuRate = EnergyRate()
+    private var lastSample: Double?
 
     public init() {
-        handle = IOReportBridgeOpen()
+        handle = Self.open()
         origin = clock.now
     }
 
@@ -76,7 +89,7 @@ public final class PowerReader: PowerReadingSource, @unchecked Sendable {
     }
 
     public func read() throws -> PowerSample {
-        let (cpu, gpu) = readEnergy()
+        let energy = readEnergy()
         let battery = Self.readBatteryWatts()
         let smc = (try? SMCCatalog.values(keys: ["PSTR", "PDTR"])) ?? [:]
         let system = Self.smcWatts(smc["PSTR"])
@@ -85,8 +98,11 @@ public final class PowerReader: PowerReadingSource, @unchecked Sendable {
             throw ReaderError.notFound("IOReport, SMC power, and AppleSmartBattery")
         }
         return PowerSample(
-            cpuWatts: cpu,
-            gpuWatts: gpu,
+            cpuWatts: energy.cpu,
+            gpuWatts: energy.gpu,
+            aneWatts: energy.ane,
+            dramWatts: energy.dram,
+            packageWatts: energy.package,
             systemWatts: system,
             adapterWatts: adapter,
             batteryWatts: battery
@@ -97,13 +113,24 @@ public final class PowerReader: PowerReadingSource, @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         IOReportBridgeResetBaseline(handle)
-        cpuRate.reset()
-        gpuRate.reset()
+        resetRates()
     }
 
-    /// Names and units of the subscribed "Energy Model" channels.
+    /// The AppleCLPC driver bundle and the reports Gauge subscribes to, or nil when unsupported.
+    public static func clpcChannels() -> (bundle: String, driver: UInt64, channels: [CLPCKeys.Channel]?)? {
+        var bundle = [CChar](repeating: 0, count: 128)
+        var driver: UInt64 = 0
+        guard IOReportBridgeCLPCDriver(&bundle, Int32(bundle.count), &driver) == IOReportBridgeOK else {
+            return nil
+        }
+        let name = String(cString: bundle)
+        let major = ProcessInfo.processInfo.operatingSystemVersion.majorVersion
+        return (name, driver, CLPCKeys.channels(bundle: name, osMajor: major))
+    }
+
+    /// Group, name and unit of every subscribed channel.
     public static func channelNames() -> [String] {
-        guard let handle = IOReportBridgeOpen() else { return [] }
+        guard let handle = open() else { return [] }
         defer { IOReportBridgeClose(handle) }
         var buffer = [IOReportBridgeChannel](repeating: IOReportBridgeChannel(), count: Int(channelCapacity))
         var count: Int32 = 0
@@ -112,40 +139,77 @@ public final class PowerReader: PowerReadingSource, @unchecked Sendable {
         }
         return buffer.prefix(Int(min(count, channelCapacity))).map { raw in
             let channel = Self.channel(from: raw)
-            return channel.unit.isEmpty ? channel.name : "\(channel.name) [\(channel.unit)]"
+            let unit = channel.unit.isEmpty ? "" : " [\(channel.unit)]"
+            return "\(channel.group) / \(channel.name)\(unit)"
         }
     }
 
-    private func readEnergy() -> (cpu: Double?, gpu: Double?) {
-        guard let handle else { return (nil, nil) }
+    private static func open() -> OpaquePointer? {
+        var raw: [IOReportBridgeCLPCChannel] = []
+        var driver: UInt64 = 0
+        if let clpc = clpcChannels(), let channels = clpc.channels {
+            driver = clpc.driver
+            raw = channels.map { channel in
+                var entry = IOReportBridgeCLPCChannel()
+                entry.report_id = channel.reportID
+                withUnsafeMutableBytes(of: &entry.name) { buffer in
+                    for (offset, byte) in channel.rail.rawValue.utf8.prefix(buffer.count - 1).enumerated() {
+                        buffer[offset] = byte
+                    }
+                }
+                return entry
+            }
+        }
+        return IOReportBridgeOpen(driver, raw, Int32(raw.count))
+    }
+
+    private func resetRates() {
+        cpuRate.reset()
+        gpuRate.reset()
+        lastSample = nil
+    }
+
+    private func readEnergy() -> EnergyWatts {
+        let none = EnergyWatts()
+        guard let handle else { return none }
         lock.lock()
         defer { lock.unlock() }
 
         var buffer = [IOReportBridgeChannel](repeating: IOReportBridgeChannel(), count: Int(Self.channelCapacity))
         var count: Int32 = 0
         let status = IOReportBridgeSample(handle, &buffer, Self.channelCapacity, &count)
+        let time = Self.seconds(clock.now - origin)
         guard status == IOReportBridgeOK else {
-            if status != IOReportBridgeBaseline {
-                cpuRate.reset()
-                gpuRate.reset()
+            if status == IOReportBridgeBaseline {
+                lastSample = time
+            } else {
+                resetRates()
             }
-            return (nil, nil)
+            return none
         }
 
-        let time = Self.seconds(clock.now - origin)
         let channels = buffer.prefix(Int(min(count, Self.channelCapacity))).map(Self.channel(from:))
-        let joules = Self.energyBuckets(channels)
-        return (
-            cpuRate.update(joules: joules.cpu, at: time),
-            gpuRate.update(joules: joules.gpu, at: time)
+        let elapsed = lastSample.map { time - $0 }
+        lastSample = time
+        let legacy = Self.energyBuckets(channels)
+        let clpc = Self.clpcWatts(channels, seconds: elapsed)
+        let legacyCPU = cpuRate.update(joules: legacy.cpu, at: time)
+        let legacyGPU = gpuRate.update(joules: legacy.gpu, at: time)
+        return EnergyWatts(
+            cpu: clpc[.cpu] ?? legacyCPU,
+            gpu: clpc[.gpu] ?? legacyGPU,
+            ane: clpc[.ane],
+            dram: clpc[.dram],
+            package: clpc[.package]
         )
     }
 
     private static func channel(from raw: IOReportBridgeChannel) -> EnergyChannel {
         var raw = raw
-        let name = withUnsafeBytes(of: &raw.name) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }
-        let unit = withUnsafeBytes(of: &raw.unit) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }
-        return EnergyChannel(name: name, unit: unit, value: raw.value)
+        func text<T>(_ field: inout T) -> String {
+            withUnsafeBytes(of: &field) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }
+        }
+        return EnergyChannel(group: text(&raw.group), name: text(&raw.name), unit: text(&raw.unit), value: raw.value)
     }
 
     private static func seconds(_ duration: Duration) -> Double {
@@ -190,10 +254,27 @@ public final class PowerReader: PowerReadingSource, @unchecked Sendable {
     /// CPU and GPU joules. Uses the "CPU Energy" / "GPU Energy" totals when present; otherwise sums
     /// the channels that mention CPU or GPU, skipping sub-components that a total already includes.
     public static func energyBuckets(_ channels: [EnergyChannel]) -> (cpu: Double?, gpu: Double?) {
-        (
-            bucket(channels, total: "CPU Energy", token: "CPU"),
-            bucket(channels, total: "GPU Energy", token: "GPU")
+        let legacy = channels.filter { $0.group != "CLPC" }
+        return (
+            bucket(legacy, total: "CPU Energy", token: "CPU"),
+            bucket(legacy, total: "GPU Energy", token: "GPU")
         )
+    }
+
+    /// Watts per rail from CLPC channel deltas over `seconds`. CLPC counters do not freeze, so a
+    /// zero delta is a real idle reading. Values above 500 W are catch-up artefacts and dropped.
+    public static func clpcWatts(_ channels: [EnergyChannel], seconds: Double?) -> [CLPCKeys.Rail: Double] {
+        guard let seconds, seconds > 0 else { return [:] }
+        var result: [CLPCKeys.Rail: Double] = [:]
+        for channel in channels where channel.group == "CLPC" {
+            guard let rail = CLPCKeys.Rail(rawValue: channel.name),
+                  let joules = joules(channel.value, unit: channel.unit),
+                  let watts = watts(joules: joules, seconds: seconds),
+                  watts <= 500
+            else { continue }
+            result[rail] = watts
+        }
+        return result
     }
 
     private static func bucket(_ channels: [EnergyChannel], total: String, token: String) -> Double? {
