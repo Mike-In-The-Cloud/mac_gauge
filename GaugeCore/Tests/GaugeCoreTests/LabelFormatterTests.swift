@@ -73,6 +73,32 @@ private let dot = "\u{00B7}"
     #expect(LabelFormatter.historyWindow(samples: 30, interval: 1) == "Last 30 s")
 }
 
+@Test func powerFlowWhileCharging() {
+    let power = PowerSample(systemWatts: 16.2, adapterWatts: 28.4, batteryWatts: 12.1)
+    #expect(LabelFormatter.powerFlow(power) == "Adapter 28 W \u{2192} Mac 16 W \u{2192} Battery +12 W")
+}
+
+@Test func powerFlowOnAdapterWithoutBattery() {
+    let power = PowerSample(systemWatts: 9, adapterWatts: 30)
+    #expect(LabelFormatter.powerFlow(power) == "Adapter 30 W \u{2192} Mac 9 W")
+}
+
+@Test func powerFlowWhileDischarging() {
+    let power = PowerSample(systemWatts: 8.3, adapterWatts: 0, batteryWatts: -8.2)
+    #expect(LabelFormatter.powerFlow(power) == "Battery \u{2212}8 W \u{2192} Mac 8 W")
+}
+
+@Test func powerFlowSkipsMissingMac() {
+    #expect(LabelFormatter.powerFlow(PowerSample(batteryWatts: -5)) == "Battery \u{2212}5 W")
+    #expect(LabelFormatter.powerFlow(PowerSample(adapterWatts: 20, batteryWatts: 0.2)) == "Adapter 20 W \u{2192} Battery 0 W")
+}
+
+@Test func powerFlowNilWithoutSource() {
+    #expect(LabelFormatter.powerFlow(PowerSample()) == nil)
+    #expect(LabelFormatter.powerFlow(PowerSample(cpuWatts: 3, systemWatts: 10)) == nil)
+    #expect(LabelFormatter.powerFlow(PowerSample(adapterWatts: 0, batteryWatts: 0)) == nil)
+}
+
 @Test func menuBarAllNil() {
     #expect(LabelFormatter.menuBar(Snapshot()) == "CPU \(dash) \(dot) RAM \(dash) \(dot) GPU \(dash) \(dot) \(dash)")
 }

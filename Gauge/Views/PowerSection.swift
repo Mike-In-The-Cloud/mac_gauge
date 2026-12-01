@@ -17,27 +17,22 @@ extension PopoverView {
                 format: ChartFormat.watts
             )
         ) {
+            if let flow = power.flatMap(LabelFormatter.powerFlow) {
+                Text(flow)
+                    .font(.caption.monospacedDigit())
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+            }
             detailRow("CPU", PowerText.watts(power?.cpuWatts))
             detailRow("GPU", PowerText.watts(power?.gpuWatts))
-            detailRow("Neural Engine", PowerText.watts(power?.aneWatts))
-            detailRow("Memory", PowerText.watts(power?.dramWatts))
-            detailRow("Whole Mac", PowerText.watts(power?.systemWatts))
-            if let adapter = power?.adapterWatts, adapter > 0 {
-                detailRow("Adapter", PowerText.watts(adapter))
-            }
-            detailRow("Battery", PowerText.battery(power?.batteryWatts))
+            Text("Neural Engine \(PowerText.watts(power?.aneWatts)) \u{00B7} Memory \(PowerText.watts(power?.dramWatts))")
+                .font(.caption2.monospacedDigit())
+                .foregroundStyle(.secondary)
         }
     }
 }
 
 enum PowerText {
-    static func battery(_ value: Double?) -> String {
-        guard let value else { return "\u{2013}" }
-        if value > 0 { return "Charging \(watts(value))" }
-        if value < 0 { return "Draining \(watts(-value))" }
-        return "Idle"
-    }
-
     static func watts(_ value: Double?) -> String {
         guard let value else { return "\u{2013}" }
         return String(format: "%.1f W", value)
