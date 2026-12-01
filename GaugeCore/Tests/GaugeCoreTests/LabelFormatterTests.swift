@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import GaugeCore
 
@@ -51,6 +52,25 @@ private let dot = "\u{00B7}"
     )
     #expect(LabelFormatter.memoryPercent(used: 18 * 1_073_741_824, total: 24 * 1_073_741_824) == "75%")
     #expect(LabelFormatter.menuBar(snapshot) == "CPU 12% \(dot) RAM 50% \(dot) GPU 4% \(dot) off")
+}
+
+@Test func staleWhenNeverUpdated() {
+    #expect(LabelFormatter.isStale(lastUpdate: nil, now: .now, interval: 2))
+}
+
+@Test func staleAfterThreeIntervals() {
+    let now = Date(timeIntervalSince1970: 1_000)
+    #expect(!LabelFormatter.isStale(lastUpdate: now.addingTimeInterval(-6), now: now, interval: 2))
+    #expect(LabelFormatter.isStale(lastUpdate: now.addingTimeInterval(-6.5), now: now, interval: 2))
+    #expect(!LabelFormatter.isStale(lastUpdate: now.addingTimeInterval(-14), now: now, interval: 5))
+    #expect(LabelFormatter.isStale(lastUpdate: now.addingTimeInterval(-16), now: now, interval: 5))
+}
+
+@Test func historyWindowInMinutesOrSeconds() {
+    #expect(LabelFormatter.historyWindow(samples: 60, interval: 1) == "Last 1 min")
+    #expect(LabelFormatter.historyWindow(samples: 60, interval: 2) == "Last 2 min")
+    #expect(LabelFormatter.historyWindow(samples: 60, interval: 5) == "Last 5 min")
+    #expect(LabelFormatter.historyWindow(samples: 30, interval: 1) == "Last 30 s")
 }
 
 @Test func menuBarAllNil() {

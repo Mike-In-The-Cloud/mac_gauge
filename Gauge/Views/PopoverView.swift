@@ -8,13 +8,38 @@ struct PopoverView: View {
     @Bindable var settings: GaugeSettings
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            ThermalBadge(level: store.snapshot.thermal)
+        VStack(alignment: .leading, spacing: 0) {
+            PopoverHeader(store: store, settings: settings)
+                .padding(.horizontal, 14)
+                .padding(.top, 12)
+                .padding(.bottom, 10)
+            ScrollView {
+                TimelineView(.periodic(from: .now, by: 1)) { context in
+                    cards(stale: LabelFormatter.isStale(
+                        lastUpdate: store.lastUpdate,
+                        now: context.date,
+                        interval: settings.interval
+                    ))
+                }
+                .padding(.horizontal, 14)
+                .padding(.bottom, 12)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .frame(maxHeight: 640)
+            Divider()
+            PopoverFooter(login: login, settings: settings)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 8)
+        }
+        .frame(width: 320)
+    }
 
+    private func cards(stale: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
             metricSection(
                 title: "CPU",
                 value: percentText(store.snapshot.cpu?.busyFraction),
-                valueColor: .primary,
+                valueColor: stale ? .secondary : .primary,
                 history: store.cpuHistory,
                 domain: 0...1
             ) {
@@ -29,7 +54,7 @@ struct PopoverView: View {
             metricSection(
                 title: "Memory",
                 value: memoryPercent,
-                valueColor: memoryPressureColor(store.snapshot.memory?.pressure),
+                valueColor: stale ? .secondary : memoryPressureColor(store.snapshot.memory?.pressure),
                 history: store.memoryHistory,
                 domain: 0...1
             ) {
@@ -42,19 +67,19 @@ struct PopoverView: View {
             metricSection(
                 title: "GPU",
                 value: percentText(store.snapshot.gpuBusyFraction),
-                valueColor: .primary,
+                valueColor: stale ? .secondary : .primary,
                 history: store.gpuHistory,
                 domain: 0...1
             ) {
                 detailRow("Temperature", temperature("GPU"))
             }
 
-            powerSection
+            powerSection(stale: stale)
 
             metricSection(
                 title: "Fans",
                 value: fanSummary,
-                valueColor: .primary,
+                valueColor: stale ? .secondary : .primary,
                 history: store.fanHistory,
                 domain: fanDomain
             ) {
@@ -66,12 +91,7 @@ struct PopoverView: View {
                     detailRow("Fans", "\u{2013}")
                 }
             }
-
-            Divider()
-            LaunchAtLoginToggle(login: login)
         }
-        .padding(16)
-        .frame(width: 300)
     }
 
     private var memoryPercent: String {

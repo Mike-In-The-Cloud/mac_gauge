@@ -2,12 +2,12 @@ import GaugeCore
 import SwiftUI
 
 extension PopoverView {
-    var powerSection: some View {
+    func powerSection(stale: Bool) -> some View {
         let power = store.snapshot.power
         return metricSection(
             title: "Power",
             value: PowerText.watts(power.flatMap(MetricsStore.chartWatts)),
-            valueColor: .primary,
+            valueColor: stale ? .secondary : .primary,
             history: store.powerHistory,
             domain: 0...max(10, store.powerHistory.max() ?? 0)
         ) {

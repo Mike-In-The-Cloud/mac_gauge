@@ -64,6 +64,19 @@ public enum LabelFormatter {
         return "\(seconds / 60) min ago"
     }
 
+    /// True when no sample has arrived, or the last one is older than three intervals.
+    public static func isStale(lastUpdate: Date?, now: Date, interval: Int) -> Bool {
+        guard let lastUpdate else { return true }
+        return now.timeIntervalSince(lastUpdate) > Double(3 * max(interval, 1))
+    }
+
+    /// The span a full history covers, for example `Last 2 min` or `Last 30 s`.
+    public static func historyWindow(samples: Int, interval: Int) -> String {
+        let seconds = samples * interval
+        if seconds >= 60, seconds % 60 == 0 { return "Last \(seconds / 60) min" }
+        return "Last \(seconds) s"
+    }
+
     public static func menuBar(_ snapshot: Snapshot) -> String {
         let cpu = snapshot.cpu?.busyFraction.map(percent) ?? "\u{2013}"
         let ram = snapshot.memory.map { memoryPercent(used: $0.usedBytes, total: $0.totalBytes) } ?? "\u{2013}"
