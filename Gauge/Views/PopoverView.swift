@@ -4,115 +4,233 @@ import SwiftUI
 
 struct PopoverView: View {
     @Bindable var store: MetricsStore
+    var login: LaunchAtLoginModel
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Gauge")
-                .font(.headline)
-
-            if let clusters = store.snapshot.cpu?.clusters {
-                ForEach(Array(clusters.enumerated()), id: \.offset) { _, cluster in
-                    HStack {
-                        Text(cluster.name)
-                        Spacer(minLength: 8)
-                        Text(percentText(cluster.busyFraction))
-                            .monospacedDigit()
+        VStack(alignment: .leading, spacing: 16) {
+            metricSection(
+                title: "CPU",
+                value: percentText(store.snapshot.cpu?.busyFraction),
+                valueColor: .primary,
+                history: store.cpuHistory,
+                domain: 0...1
+            ) {
+                detailRow("Temperature", temperature("CPU"))
+                if let clusters = store.snapshot.cpu?.clusters {
+                    ForEach(Array(clusters.enumerated()), id: \.offset) { _, cluster in
+                        detailRow(cluster.name, percentText(cluster.busyFraction))
                     }
                 }
             }
 
-            Text(ramText)
-                .monospacedDigit()
-                .foregroundStyle(memoryPressureColor(store.snapshot.memory?.pressure))
+            metricSection(
+                title: "Memory",
+                value: memoryPercent,
+                valueColor: memoryPressureColor(store.snapshot.memory?.pressure),
+                history: store.memoryHistory,
+                domain: 0...1
+            ) {
+                detailRow("Temperature", temperature("Memory"))
+                detailRow("Used", ramDetail)
+            }
 
-            sparkline("CPU", store.cpuHistory)
-            sparkline("RAM", store.memoryHistory)
-            sparkline("GPU", store.gpuHistory)
-            sparkline("Fan", store.fanHistory)
+            metricSection(
+                title: "GPU",
+                value: percentText(store.snapshot.gpuBusyFraction),
+                valueColor: .primary,
+                history: store.gpuHistory,
+                domain: 0...1
+            ) {
+                detailRow("Temperature", temperature("GPU"))
+            }
 
-            if let fans = store.snapshot.fans {
-                ForEach(fans, id: \.index) { fan in
-                    fanBlock(fan)
+            metricSection(
+                title: "Fans",
+                value: fanSummary,
+                valueColor: .primary,
+                history: store.fanHistory,
+                domain: fanDomain
+            ) {
+                if let fans = store.snapshot.fans, !fans.isEmpty {
+                    ForEach(fans, id: \.index) { fan in
+                        FanMeter(fan: fan)
+                    }
+                } else {
+                    detailRow("Fans", "\u{2013}")
                 }
             }
 
             Divider()
-            LaunchAtLoginToggle()
+            LaunchAtLoginToggle(login: login)
         }
-        .padding()
-        .frame(minWidth: 260)
+        .padding(16)
+        .frame(width: 300)
     }
 
-    private var ramText: String {
-        guard let memory = store.snapshot.memory else {
-            return "RAM \u{2013}"
+    private var memoryPercent: String {
+        guard let memory = store.snapshot.memory else { return "\u{2013}" }
+        return LabelFormatter.memoryPercent(used: memory.usedBytes, total: memory.totalBytes)
+    }
+
+    private var ramDetail: String {
+        guard let memory = store.snapshot.memory else { return "\u{2013}" }
+        return LabelFormatter.memoryUsage(used: memory.usedBytes, total: memory.totalBytes)
+    }
+
+    private var fanSummary: String {
+        guard let fans = store.snapshot.fans else { return "\u{2013}" }
+        if fans.isEmpty || fans.allSatisfy({ $0.actualRPM == 0 }) { return "off" }
+        let fastest = fans.map(\.actualRPM).max() ?? 0
+        return "\(Int(fastest.rounded())) rpm"
+    }
+
+    /// Keep a stopped fan as a flat line at the bottom, and a spinning fan inside its own maximum.
+    private var fanDomain: ClosedRange<Double> {
+        let rated = store.snapshot.fans?.compactMap(\.maximumRPM).max() ?? 0
+        let seen = store.fanHistory.max() ?? 0
+        return 0...max(rated, seen, 1)
+    }
+
+    @ViewBuilder
+    private func metricSection<Details: View>(
+        title: String,
+        value: String,
+        valueColor: Color,
+        history: [Double],
+        domain: ClosedRange<Double>,
+        @ViewBuilder details: () -> Details
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(title)
+                    .font(.subheadline.weight(.semibold))
+                Spacer(minLength: 8)
+                Text(value)
+                    .font(.title3.monospacedDigit().weight(.medium))
+                    .foregroundStyle(valueColor)
+            }
+            details()
+            HistoryChart(values: history, domain: domain, color: valueColor)
         }
-        return "RAM \(LabelFormatter.gigabytes(memory.usedBytes))"
+        .padding(10)
+        .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 8))
+    }
+
+    private func detailRow(_ title: String, _ value: String) -> some View {
+        HStack {
+            Text(title)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            Spacer(minLength: 8)
+            Text(value)
+                .font(.caption.monospacedDigit())
+        }
     }
 
     private func percentText(_ fraction: Double?) -> String {
         fraction.map(LabelFormatter.percent) ?? "\u{2013}"
     }
 
-    @ViewBuilder
-    private func sparkline(_ title: String, _ values: [Double]) -> some View {
-        if !values.isEmpty {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(title)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                Chart(historySamples(values)) { sample in
-                    LineMark(
-                        x: .value("Sample", sample.id),
-                        y: .value(title, sample.value)
-                    )
-                }
-                .chartXAxis(.hidden)
-                .chartYAxis(.hidden)
-                .frame(maxWidth: .infinity, minHeight: 36, maxHeight: 36)
-            }
+    private func temperature(_ name: String) -> String {
+        guard let reading = store.snapshot.temperatures?.first(where: { $0.name == name }) else {
+            return "\u{2013}"
         }
-    }
-
-    private func historySamples(_ values: [Double]) -> [HistorySample] {
-        values.enumerated().map { HistorySample(id: $0.offset, value: $0.element) }
-    }
-
-    private func fanBlock(_ fan: FanReading) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text("Fan \(fan.index)")
-            fanRow("Actual", rpmText(fan.actualRPM))
-            fanRow("Target", optionalRPM(fan.targetRPM))
-            fanRow("Min", optionalRPM(fan.minimumRPM))
-            fanRow("Max", optionalRPM(fan.maximumRPM))
-        }
-    }
-
-    private func fanRow(_ title: String, _ value: String) -> some View {
-        HStack {
-            Text(title)
-            Spacer(minLength: 8)
-            Text(value)
-                .monospacedDigit()
-        }
-    }
-
-    private func rpmText(_ rpm: Double) -> String {
-        if rpm == 0 {
-            return "off"
-        }
-        return "\(Int(rpm.rounded())) rpm"
-    }
-
-    private func optionalRPM(_ rpm: Double?) -> String {
-        guard let rpm else { return "\u{2013}" }
-        return "\(Int(rpm.rounded())) rpm"
+        return "\(Int(reading.celsius.rounded()))°"
     }
 }
 
-private struct HistorySample: Identifiable {
-    let id: Int
-    let value: Double
+private struct FanMeter: View {
+    let fan: FanReading
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("Fan \(fan.index)")
+                    .font(.caption.weight(.medium))
+                Spacer(minLength: 8)
+                Text(speed(fan.actualRPM))
+                    .font(.caption.monospacedDigit().weight(.semibold))
+            }
+            GeometryReader { geo in
+                let width = geo.size.width
+                let scale = max(fan.maximumRPM ?? 0, fan.actualRPM, 1)
+                ZStack(alignment: .leading) {
+                    Capsule()
+                        .fill(Color.primary.opacity(0.08))
+                    if let minimum = fan.minimumRPM {
+                        let start = CGFloat(minimum / scale) * width
+                        Capsule()
+                            .fill(Color.primary.opacity(0.16))
+                            .frame(width: max(width - start, 0))
+                            .offset(x: start)
+                    }
+                    Circle()
+                        .fill(Color.primary)
+                        .frame(width: 8, height: 8)
+                        .offset(x: markerX(in: width, scale: scale))
+                }
+            }
+            .frame(height: 10)
+            HStack {
+                Text("min \(rpm(fan.minimumRPM))")
+                Spacer(minLength: 4)
+                Text("target \(speed(fan.targetRPM))")
+                Spacer(minLength: 4)
+                Text("max \(rpm(fan.maximumRPM))")
+            }
+            .font(.caption2.monospacedDigit())
+            .foregroundStyle(.secondary)
+        }
+        .padding(.vertical, 2)
+    }
+
+    private func markerX(in width: CGFloat, scale: Double) -> CGFloat {
+        let fraction = min(max(fan.actualRPM / scale, 0), 1)
+        return fraction * max(width - 8, 0)
+    }
+
+    /// A stopped fan or a zero target reads as off. A missing reading is a dash.
+    private func speed(_ rpm: Double?) -> String {
+        guard let rpm else { return "\u{2013}" }
+        return rpm == 0 ? "off" : "\(Int(rpm.rounded())) rpm"
+    }
+
+    private func rpm(_ value: Double?) -> String {
+        guard let value else { return "\u{2013}" }
+        return "\(Int(value.rounded()))"
+    }
+}
+
+private struct HistoryChart: View {
+    let values: [Double]
+    let domain: ClosedRange<Double>
+    let color: Color
+
+    var body: some View {
+        Chart(Array(values.enumerated()), id: \.offset) { sample in
+            AreaMark(
+                x: .value("Sample", sample.offset),
+                yStart: .value("Baseline", domain.lowerBound),
+                yEnd: .value("Value", sample.element)
+            )
+            .foregroundStyle(color.opacity(0.18))
+            LineMark(
+                x: .value("Sample", sample.offset),
+                y: .value("Value", sample.element)
+            )
+            .foregroundStyle(color)
+            .lineStyle(StrokeStyle(lineWidth: 1.5))
+        }
+        .chartYScale(domain: domain)
+        .chartXAxis(.hidden)
+        .chartYAxis(.hidden)
+        .chartPlotStyle { plot in
+            plot.background(Color.primary.opacity(0.05))
+                .clipShape(RoundedRectangle(cornerRadius: 4))
+        }
+        .frame(height: 52)
+        .accessibilityLabel("Last two minutes")
+    }
 }
 
 func memoryPressureColor(_ pressure: MemoryPressure?) -> Color {

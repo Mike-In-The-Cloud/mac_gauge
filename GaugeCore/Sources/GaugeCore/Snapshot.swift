@@ -6,18 +6,21 @@ public struct Snapshot: Sendable, Equatable {
     public var memory: MemorySample?
     public var gpuBusyFraction: Double?
     public var fans: [FanReading]?
+    public var temperatures: [TemperatureReading]?
 
     public init(
         timestamp: Date = .now,
         cpu: CPUSample? = nil,
         memory: MemorySample? = nil,
         gpuBusyFraction: Double? = nil,
-        fans: [FanReading]? = nil
+        fans: [FanReading]? = nil,
+        temperatures: [TemperatureReading]? = nil
     ) {
         self.timestamp = timestamp
         self.cpu = cpu
         self.memory = memory
         self.gpuBusyFraction = gpuBusyFraction
         self.fans = fans
+        self.temperatures = temperatures
     }
 }

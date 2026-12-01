@@ -3,11 +3,11 @@ import SwiftUI
 
 @main
 struct GaugeApp: App {
-    @State private var session = GaugeSession()
+    private let session = GaugeSession.shared
 
     var body: some Scene {
         MenuBarExtra {
-            PopoverView(store: session.store)
+            PopoverView(store: session.store, login: session.login)
         } label: {
             MenuBarLabelView(store: session.store)
         }
@@ -16,12 +16,15 @@ struct GaugeApp: App {
 }
 
 @MainActor
-private final class GaugeSession {
+final class GaugeSession {
+    static let shared = GaugeSession()
+
     let store: MetricsStore
+    let login = LaunchAtLoginModel()
     private let sampler: Sampler
     private let sleepObserver: SleepObserver
 
-    init() {
+    private init() {
         let store = MetricsStore()
         let sampler = Sampler()
         self.store = store

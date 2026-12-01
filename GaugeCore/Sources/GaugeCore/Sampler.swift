@@ -40,6 +40,7 @@ public actor Sampler {
     private let memory: any MemoryReading
     private let gpu: any GPUReading
     private let fan: any FanReadingSource
+    private let temperatures: (any TemperatureReadingSource)?
     private let interval: Duration
     private var paused = false
     private var pendingWake = false
@@ -51,12 +52,14 @@ public actor Sampler {
         memory: any MemoryReading,
         gpu: any GPUReading,
         fan: any FanReadingSource,
+        temperatures: (any TemperatureReadingSource)? = nil,
         interval: Duration = .seconds(2)
     ) {
         self.cpu = cpu
         self.memory = memory
         self.gpu = gpu
         self.fan = fan
+        self.temperatures = temperatures
         self.interval = interval
     }
 
@@ -66,6 +69,7 @@ public actor Sampler {
         self.memory = MemoryReader()
         self.gpu = GPUReader()
         self.fan = FanReader()
+        self.temperatures = TemperatureReader()
         self.interval = .seconds(2)
     }
 
@@ -102,12 +106,24 @@ public actor Sampler {
             fans = nil
         }
 
+        let temperatures: [TemperatureReading]?
+        if let reader = self.temperatures {
+            do {
+                temperatures = try reader.read()
+            } catch {
+                temperatures = nil
+            }
+        } else {
+            temperatures = nil
+        }
+
         return Snapshot(
             timestamp: .now,
             cpu: cpuSample,
             memory: memorySample,
             gpuBusyFraction: gpuSample,
-            fans: fans
+            fans: fans,
+            temperatures: temperatures
         )
     }
 
