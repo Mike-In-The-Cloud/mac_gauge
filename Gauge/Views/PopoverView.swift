@@ -34,6 +34,8 @@ struct PopoverView: View {
             ) {
                 detailRow("Temperature", temperature("Memory"))
                 detailRow("Used", ramDetail)
+                detailRow("Compressed", memoryBytes(\.compressedBytes))
+                detailRow("Swap", memoryBytes(\.swapUsedBytes))
             }
 
             metricSection(
@@ -77,6 +79,11 @@ struct PopoverView: View {
     private var ramDetail: String {
         guard let memory = store.snapshot.memory else { return "\u{2013}" }
         return LabelFormatter.memoryUsage(used: memory.usedBytes, total: memory.totalBytes)
+    }
+
+    private func memoryBytes(_ field: KeyPath<MemorySample, UInt64>) -> String {
+        guard let memory = store.snapshot.memory else { return "\u{2013}" }
+        return LabelFormatter.gigabytesDetail(memory[keyPath: field])
     }
 
     private var fanSummary: String {
