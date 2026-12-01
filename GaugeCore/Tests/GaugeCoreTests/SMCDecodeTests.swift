@@ -8,9 +8,13 @@ struct SMCDecodeTests {
         #expect(SMCDecode.value(type: "ui8 ", bytes: [2]) == 2.0)
     }
 
-    @Test func fltDecodesBigEndian2400() {
-        #expect(SMCDecode.value(type: "flt", bytes: [0x45, 0x16, 0x00, 0x00]) == 2400.0)
-        #expect(SMCDecode.value(type: "flt ", bytes: [0x45, 0x16, 0x00, 0x00]) == 2400.0)
+    @Test func fltDecodesLittleEndian2400() {
+        #expect(SMCDecode.value(type: "flt", bytes: [0x00, 0x00, 0x16, 0x45]) == 2400.0)
+        #expect(SMCDecode.value(type: "flt ", bytes: [0x00, 0x00, 0x16, 0x45]) == 2400.0)
+    }
+
+    @Test func fltDecodesLittleEndian1350() {
+        #expect(SMCDecode.value(type: "flt", bytes: [0x00, 0xc0, 0xa8, 0x44]) == 1350.0)
     }
 
     @Test func fpe2DecodesBigEndian2400Bytes() {
