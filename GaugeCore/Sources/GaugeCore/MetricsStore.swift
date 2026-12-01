@@ -38,10 +38,17 @@ public final class MetricsStore {
         if let fans = snapshot.fans, let maxRPM = fans.map(\.actualRPM).max() {
             fanHistory = appended(maxRPM, to: fanHistory)
         }
-        if let power = snapshot.power, power.cpuWatts != nil || power.gpuWatts != nil {
-            let watts = (power.cpuWatts ?? 0) + (power.gpuWatts ?? 0)
+        if let watts = snapshot.power.flatMap(Self.chartWatts) {
             powerHistory = appended(watts, to: powerHistory)
         }
+    }
+
+    /// Package watts, else system watts, else CPU plus GPU.
+    public nonisolated static func chartWatts(_ power: PowerSample) -> Double? {
+        if let package = power.packageWatts { return package }
+        if let system = power.systemWatts { return system }
+        guard power.cpuWatts != nil || power.gpuWatts != nil else { return nil }
+        return (power.cpuWatts ?? 0) + (power.gpuWatts ?? 0)
     }
 
     private func appended(_ value: Double, to history: [Double]) -> [Double] {

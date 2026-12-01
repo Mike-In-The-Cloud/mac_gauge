@@ -148,7 +148,19 @@ func readerSection() -> String {
 
 func powerSection() -> String {
     let names = PowerReader.channelNames()
-    var lines = ["Energy Model channels (\(names.count))"] + names.map { "  \($0)" }
+    var lines = ["IOReport channels (\(names.count))"] + names.map { "  \($0)" }
+    if let clpc = PowerReader.clpcChannels() {
+        lines.append("CLPC driver: \(clpc.bundle) id 0x\(String(clpc.driver, radix: 16))")
+        if let channels = clpc.channels {
+            for channel in channels {
+                lines.append("  \(channel.rail.rawValue) 0x\(String(channel.reportID, radix: 16))")
+            }
+        } else {
+            lines.append("  no CLPC keys for this driver and macOS release")
+        }
+    } else {
+        lines.append("CLPC driver: not found")
+    }
 
     // A baseline, a read that arms each rate, then the read that is printed.
     let reader = PowerReader()
@@ -160,9 +172,14 @@ func powerSection() -> String {
         }
         lines.append("CPU W: \(watts(sample.cpuWatts))")
         lines.append("GPU W: \(watts(sample.gpuWatts))")
+        lines.append("ANE W: \(watts(sample.aneWatts))")
+        lines.append("DRAM W: \(watts(sample.dramWatts))")
+        lines.append("Package W: \(watts(sample.packageWatts))")
         lines.append("Battery W: \(watts(sample.batteryWatts))")
+        lines.append("System W (PSTR): \(watts(sample.systemWatts))")
+        lines.append("Adapter W (PDTR): \(watts(sample.adapterWatts))")
         if sample.cpuWatts == nil {
-            lines.append("CPU W is nil: the CPU Energy counter did not advance (macOS 27 freezes it without Apple's entitlement)")
+            lines.append("CPU W is nil: no CLPC keys for this Mac and the Energy Model counter did not advance")
         }
     } catch {
         lines.append("Power: \(error)")

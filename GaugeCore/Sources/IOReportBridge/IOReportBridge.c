@@ -1,12 +1,14 @@
 #include "IOReportBridge.h"
 
 #include <CoreFoundation/CoreFoundation.h>
+#include <IOKit/IOKitLib.h>
 #include <stdlib.h>
 #include <string.h>
 
 /* Pull libIOReport into any final link that includes this object. */
 __asm__(".linker_option \"-lIOReport\"");
 __asm__(".linker_option \"-framework\"\n\t.linker_option \"CoreFoundation\"");
+__asm__(".linker_option \"-framework\"\n\t.linker_option \"IOKit\"");
 
 /* Private libIOReport API. No public header ships with the SDK. */
 typedef CFTypeRef IOReportSubscriptionRef;
@@ -21,6 +23,7 @@ extern CFDictionaryRef IOReportCreateSamples(IOReportSubscriptionRef subscriptio
 extern CFDictionaryRef IOReportCreateSamplesDelta(CFDictionaryRef previous, CFDictionaryRef current,
                                                   CFTypeRef a);
 extern CFStringRef IOReportChannelGetChannelName(CFDictionaryRef channel);
+extern CFStringRef IOReportChannelGetGroup(CFDictionaryRef channel);
 extern CFStringRef IOReportChannelGetUnitLabel(CFDictionaryRef channel);
 extern int64_t IOReportSimpleGetIntegerValue(CFDictionaryRef channel, int32_t index);
 
@@ -30,14 +33,108 @@ struct IOReportBridgeHandle {
     CFDictionaryRef previous;
 };
 
-IOReportBridgeHandle *IOReportBridgeOpen(void) {
-    CFDictionaryRef channels = IOReportCopyChannelsInGroup(CFSTR("Energy Model"), NULL, 0, 0, 0);
-    if (channels == NULL) {
+int IOReportBridgeCLPCDriver(char *bundle, int32_t bundle_size, uint64_t *out_registry_id) {
+    if (bundle == NULL || bundle_size <= 0 || out_registry_id == NULL) {
+        return IOReportBridgeUnavailable;
+    }
+    bundle[0] = '\0';
+    io_service_t service = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("AppleCLPC"));
+    if (service == IO_OBJECT_NULL) {
+        return IOReportBridgeUnavailable;
+    }
+    int status = IOReportBridgeUnavailable;
+    CFTypeRef identifier =
+        IORegistryEntryCreateCFProperty(service, CFSTR("CFBundleIdentifier"), kCFAllocatorDefault, 0);
+    if (identifier != NULL) {
+        if (CFGetTypeID(identifier) == CFStringGetTypeID() &&
+            CFStringGetCString(identifier, bundle, bundle_size, kCFStringEncodingUTF8) &&
+            IORegistryEntryGetRegistryEntryID(service, out_registry_id) == KERN_SUCCESS) {
+            status = IOReportBridgeOK;
+        }
+        CFRelease(identifier);
+    }
+    IOObjectRelease(service);
+    return status;
+}
+
+static void set_number(CFMutableDictionaryRef dictionary, CFStringRef key, int64_t value) {
+    CFNumberRef number = CFNumberCreate(kCFAllocatorDefault, kCFNumberSInt64Type, &value);
+    CFDictionarySetValue(dictionary, key, number);
+    CFRelease(number);
+}
+
+/* IOReportTypes.h: simple integer format, power category, one element; unit nJ. */
+static CFMutableDictionaryRef clpc_channel(uint64_t driver, const IOReportBridgeCLPCChannel *source) {
+    const int64_t channel_type = 1 | (2LL << 16) | (1LL << 32);
+    const int64_t unit_nj = (3LL << 56) | (118LL << 32);
+
+    int64_t id = (int64_t)source->report_id;
+    CFNumberRef id_number = CFNumberCreate(kCFAllocatorDefault, kCFNumberSInt64Type, &id);
+    CFNumberRef type_number = CFNumberCreate(kCFAllocatorDefault, kCFNumberSInt64Type, &channel_type);
+    CFStringRef name = CFStringCreateWithCString(kCFAllocatorDefault, source->name, kCFStringEncodingUTF8);
+    const void *legend_values[] = {id_number, type_number, name};
+    CFArrayRef legend = CFArrayCreate(kCFAllocatorDefault, legend_values, 3, &kCFTypeArrayCallBacks);
+    CFRelease(id_number);
+    CFRelease(type_number);
+    CFRelease(name);
+
+    CFMutableDictionaryRef info = CFDictionaryCreateMutable(kCFAllocatorDefault, 0, &kCFTypeDictionaryKeyCallBacks,
+                                                            &kCFTypeDictionaryValueCallBacks);
+    set_number(info, CFSTR("IOReportChannelUnit"), unit_nj);
+
+    /* Mutable: IOReport caches derived fields in the channel dictionary. */
+    CFMutableDictionaryRef channel = CFDictionaryCreateMutable(
+        kCFAllocatorDefault, 0, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
+    set_number(channel, CFSTR("DriverID"), (int64_t)driver);
+    CFDictionarySetValue(channel, CFSTR("DriverName"), CFSTR("AppleCLPC"));
+    CFDictionarySetValue(channel, CFSTR("IOReportGroupName"), CFSTR("CLPC"));
+    CFDictionarySetValue(channel, CFSTR("IOReportSubGroupName"), CFSTR("Energy Counters"));
+    CFDictionarySetValue(channel, CFSTR("IOReportChannelInfo"), info);
+    CFDictionarySetValue(channel, CFSTR("LegendChannel"), legend);
+    CFRelease(info);
+    CFRelease(legend);
+    return channel;
+}
+
+/* The "Energy Model" channels with the CLPC descriptions appended to "IOReportChannels". */
+static CFMutableDictionaryRef desired_channels(uint64_t clpc_driver, const IOReportBridgeCLPCChannel *clpc,
+                                               int32_t clpc_count) {
+    CFDictionaryRef energy = IOReportCopyChannelsInGroup(CFSTR("Energy Model"), NULL, 0, 0, 0);
+    CFMutableDictionaryRef desired =
+        energy != NULL
+            ? CFDictionaryCreateMutableCopy(kCFAllocatorDefault, 0, energy)
+            : CFDictionaryCreateMutable(kCFAllocatorDefault, 0, &kCFTypeDictionaryKeyCallBacks,
+                                        &kCFTypeDictionaryValueCallBacks);
+    if (energy != NULL) {
+        CFRelease(energy);
+    }
+    if (desired == NULL) {
         return NULL;
     }
-    CFMutableDictionaryRef desired =
-        CFDictionaryCreateMutableCopy(kCFAllocatorDefault, CFDictionaryGetCount(channels), channels);
-    CFRelease(channels);
+
+    CFArrayRef existing = CFDictionaryGetValue(desired, CFSTR("IOReportChannels"));
+    CFMutableArrayRef items =
+        existing != NULL && CFGetTypeID(existing) == CFArrayGetTypeID()
+            ? CFArrayCreateMutableCopy(kCFAllocatorDefault, 0, existing)
+            : CFArrayCreateMutable(kCFAllocatorDefault, 0, &kCFTypeArrayCallBacks);
+    for (int32_t index = 0; clpc != NULL && index < clpc_count; index++) {
+        CFMutableDictionaryRef channel = clpc_channel(clpc_driver, &clpc[index]);
+        CFArrayAppendValue(items, channel);
+        CFRelease(channel);
+    }
+    CFIndex count = CFArrayGetCount(items);
+    CFDictionarySetValue(desired, CFSTR("IOReportChannels"), items);
+    CFRelease(items);
+    if (count == 0) {
+        CFRelease(desired);
+        return NULL;
+    }
+    return desired;
+}
+
+IOReportBridgeHandle *IOReportBridgeOpen(uint64_t clpc_driver, const IOReportBridgeCLPCChannel *clpc,
+                                         int32_t clpc_count) {
+    CFMutableDictionaryRef desired = desired_channels(clpc_driver, clpc, clpc_count);
     if (desired == NULL) {
         return NULL;
     }
@@ -107,6 +204,7 @@ static void fill_channels(CFDictionaryRef samples, int with_values, IOReportBrid
         }
         if (written < capacity && out != NULL) {
             IOReportBridgeChannel *entry = &out[written];
+            copy_string(IOReportChannelGetGroup(item), entry->group, sizeof(entry->group));
             copy_string(IOReportChannelGetChannelName(item), entry->name, sizeof(entry->name));
             copy_string(IOReportChannelGetUnitLabel(item), entry->unit, sizeof(entry->unit));
             entry->value = with_values ? IOReportSimpleGetIntegerValue(item, 0) : 0;
