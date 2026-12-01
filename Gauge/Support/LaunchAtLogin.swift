@@ -3,6 +3,7 @@ import SwiftUI
 
 struct LaunchAtLoginToggle: View {
     @State private var isOn = SMAppService.mainApp.status == .enabled
+    @State private var serviceStatus = SMAppService.mainApp.status
     @State private var statusMessage: String?
 
     private static let approvalCaption = "Allow in System Settings \u{2192} General \u{2192} Login Items"
@@ -13,7 +14,7 @@ struct LaunchAtLoginToggle: View {
                 .onChange(of: isOn) { _, newValue in
                     setLaunchAtLogin(newValue)
                 }
-            if SMAppService.mainApp.status == .requiresApproval {
+            if serviceStatus == .requiresApproval {
                 Text(Self.approvalCaption)
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -39,5 +40,6 @@ struct LaunchAtLoginToggle: View {
             statusMessage = error.localizedDescription
             isOn = service.status == .enabled
         }
+        serviceStatus = service.status
     }
 }
