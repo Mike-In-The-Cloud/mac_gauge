@@ -44,6 +44,8 @@ struct PopoverView: View {
                 detailRow("Temperature", temperature("GPU"))
             }
 
+            powerSection
+
             metricSection(
                 title: "Fans",
                 value: fanSummary,
@@ -92,7 +94,7 @@ struct PopoverView: View {
     }
 
     @ViewBuilder
-    private func metricSection<Details: View>(
+    func metricSection<Details: View>(
         title: String,
         value: String,
         valueColor: Color,
@@ -116,7 +118,7 @@ struct PopoverView: View {
         .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 8))
     }
 
-    private func detailRow(_ title: String, _ value: String) -> some View {
+    func detailRow(_ title: String, _ value: String) -> some View {
         HStack {
             Text(title)
                 .font(.caption)
