@@ -41,6 +41,8 @@ public actor Sampler {
     private let gpu: any GPUReading
     private let fan: any FanReadingSource
     private let temperatures: (any TemperatureReadingSource)?
+    private let power: (any PowerReadingSource)?
+    private let thermal: (any ThermalReadingSource)?
     private let interval: Duration
     private var paused = false
     private var pendingWake = false
@@ -53,6 +55,8 @@ public actor Sampler {
         gpu: any GPUReading,
         fan: any FanReadingSource,
         temperatures: (any TemperatureReadingSource)? = nil,
+        power: (any PowerReadingSource)? = nil,
+        thermal: (any ThermalReadingSource)? = nil,
         interval: Duration = .seconds(2)
     ) {
         self.cpu = cpu
@@ -60,6 +64,8 @@ public actor Sampler {
         self.gpu = gpu
         self.fan = fan
         self.temperatures = temperatures
+        self.power = power
+        self.thermal = thermal
         self.interval = interval
     }
 
@@ -70,6 +76,8 @@ public actor Sampler {
         self.gpu = GPUReader()
         self.fan = FanReader()
         self.temperatures = TemperatureReader()
+        self.power = nil
+        self.thermal = nil
         self.interval = .seconds(2)
     }
 
@@ -117,13 +125,18 @@ public actor Sampler {
             temperatures = nil
         }
 
+        let power = try? self.power?.read()
+        let thermal = try? self.thermal?.read()
+
         return Snapshot(
             timestamp: .now,
             cpu: cpuSample,
             memory: memorySample,
             gpuBusyFraction: gpuSample,
             fans: fans,
-            temperatures: temperatures
+            temperatures: temperatures,
+            power: power,
+            thermal: thermal
         )
     }
 
@@ -182,6 +195,7 @@ public actor Sampler {
         applyQueuedTransitions()
         if pendingWake {
             cpu.reset()
+            power?.reset()
             pendingWake = false
         }
     }
