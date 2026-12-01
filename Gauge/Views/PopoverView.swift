@@ -4,6 +4,7 @@ import SwiftUI
 
 struct PopoverView: View {
     @Bindable var store: MetricsStore
+    var login: LaunchAtLoginModel
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -37,7 +38,7 @@ struct PopoverView: View {
             }
 
             Divider()
-            LaunchAtLoginToggle()
+            LaunchAtLoginToggle(login: login)
         }
         .padding()
         .frame(minWidth: 260)

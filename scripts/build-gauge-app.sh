@@ -44,10 +44,9 @@ if ! nm "$BIN/libGaugeCore.a" | grep -q ' T _SMCBridgeOpen'; then
 fi
 
 sources=()
-for src in Gauge/*.swift; do
-	[[ "$src" == *.swift ]] || continue
+while IFS= read -r -d '' src; do
 	sources+=("$src")
-done
+done < <(find Gauge -name '*.swift' -print0)
 
 plugin_args=(
 	-Xfrontend -load-plugin-library
