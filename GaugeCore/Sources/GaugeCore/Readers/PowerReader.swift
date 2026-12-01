@@ -78,10 +78,19 @@ public final class PowerReader: PowerReadingSource, @unchecked Sendable {
     public func read() throws -> PowerSample {
         let (cpu, gpu) = readEnergy()
         let battery = Self.readBatteryWatts()
-        if handle == nil && battery == nil {
-            throw ReaderError.notFound("IOReport Energy Model and AppleSmartBattery")
+        let smc = (try? SMCCatalog.values(keys: ["PSTR", "PDTR"])) ?? [:]
+        let system = Self.smcWatts(smc["PSTR"])
+        let adapter = Self.smcWatts(smc["PDTR"])
+        if handle == nil && battery == nil && system == nil {
+            throw ReaderError.notFound("IOReport, SMC power, and AppleSmartBattery")
         }
-        return PowerSample(cpuWatts: cpu, gpuWatts: gpu, batteryWatts: battery)
+        return PowerSample(
+            cpuWatts: cpu,
+            gpuWatts: gpu,
+            systemWatts: system,
+            adapterWatts: adapter,
+            batteryWatts: battery
+        )
     }
 
     public func reset() {
@@ -208,6 +217,14 @@ public final class PowerReader: PowerReadingSource, @unchecked Sendable {
             return Int64(Int32(truncatingIfNeeded: raw))
         }
         return raw
+    }
+
+    /// Watts from an SMC power key, or nil when it is missing, undecodable, or outside 0...500 W.
+    public static func smcWatts(_ value: SMCValue?) -> Double? {
+        guard let value, let watts = SMCDecode.value(type: value.type, bytes: Array(value.bytes)),
+              watts.isFinite, (0...500).contains(watts)
+        else { return nil }
+        return watts
     }
 
     /// Watts from millivolts and signed milliamps. Positive while charging.

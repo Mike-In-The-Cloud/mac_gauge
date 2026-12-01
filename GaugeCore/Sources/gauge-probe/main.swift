@@ -161,6 +161,8 @@ func powerSection() -> String {
         lines.append("CPU W: \(watts(sample.cpuWatts))")
         lines.append("GPU W: \(watts(sample.gpuWatts))")
         lines.append("Battery W: \(watts(sample.batteryWatts))")
+        lines.append("System W (PSTR): \(watts(sample.systemWatts))")
+        lines.append("Adapter W (PDTR): \(watts(sample.adapterWatts))")
         if sample.cpuWatts == nil {
             lines.append("CPU W is nil: the CPU Energy counter did not advance (macOS 27 freezes it without Apple's entitlement)")
         }
