@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import GaugeCore
 
@@ -103,6 +104,16 @@ import Testing
     #expect(PowerReader.signedMilliamps(Int64(UInt32.max) - 1499) == -1500)
     #expect(PowerReader.signedMilliamps(Int64(bitPattern: UInt64.max - 1499)) == -1500)
     #expect(PowerReader.signedMilliamps(0) == 0)
+}
+
+@Test func smcBatteryWattsKeepSign() {
+    let charging = SMCValue(key: "B0AP", type: "si32", bytes: Data([0xc8, 0x17, 0x00, 0x00]))
+    let draining = SMCValue(key: "B0AP", type: "si32", bytes: Data([0x38, 0xe8, 0xff, 0xff]))
+    let absurd = SMCValue(key: "B0AP", type: "si32", bytes: Data([0x00, 0x00, 0x10, 0x00]))
+    #expect(PowerReader.smcBatteryWatts(charging) == 6.088)
+    #expect(PowerReader.smcBatteryWatts(draining) == -6.088)
+    #expect(PowerReader.smcBatteryWatts(absurd) == nil)
+    #expect(PowerReader.smcBatteryWatts(nil) == nil)
 }
 
 @Test func batteryWattsFollowCurrentDirection() {
