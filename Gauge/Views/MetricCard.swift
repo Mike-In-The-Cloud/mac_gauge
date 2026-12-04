@@ -11,6 +11,10 @@ struct MetricCard<Details: View>: View {
     /// Grey out the headline and temperature when samples stopped arriving.
     var stale = false
     var chart: HistoryChart?
+    /// Show only the header line.
+    var collapsed = false
+    /// Clicking the header line calls this; nil makes the header inert.
+    var onToggle: (() -> Void)?
     @ViewBuilder var details: Details
 
     var body: some View {
@@ -22,6 +26,12 @@ struct MetricCard<Details: View>: View {
                         .frame(width: 7, height: 7)
                     Text(title)
                         .font(.subheadline.weight(.semibold))
+                    if onToggle != nil {
+                        Image(systemName: "chevron.right")
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(.tertiary)
+                            .rotationEffect(.degrees(collapsed ? 0 : 90))
+                    }
                 }
                 Spacer(minLength: 8)
                 Text(value)
@@ -33,10 +43,16 @@ struct MetricCard<Details: View>: View {
                         .foregroundStyle(stale ? .secondary : Theme.warning(celsius: celsius))
                 }
             }
-            if let chart {
-                chart
+            .contentShape(Rectangle())
+            .onTapGesture { onToggle?() }
+            .accessibilityAddTraits(onToggle == nil ? [] : .isButton)
+            .accessibilityHint(onToggle == nil ? "" : collapsed ? "Expands the card" : "Collapses the card")
+            if !collapsed {
+                if let chart {
+                    chart
+                }
+                details
             }
-            details
         }
         .cardBackground()
     }

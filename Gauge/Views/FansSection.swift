@@ -24,7 +24,9 @@ extension PopoverView {
                 color: Theme.fans,
                 value: LabelFormatter.fanToken(fans),
                 stale: stale,
-                chart: chart("Fans", store.fanHistory, domain: fanDomain, color: Theme.fans, format: ChartFormat.rpm)
+                chart: chart("Fans", store.fanHistory, domain: fanDomain, color: Theme.fans, format: ChartFormat.rpm),
+                collapsed: settings.isCollapsed(.fans),
+                onToggle: { settings.toggleCollapsed(.fans) }
             ) {
                 ForEach(fans, id: \.index) { fan in
                     FanMeter(fan: fan)

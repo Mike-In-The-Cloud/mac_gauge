@@ -95,7 +95,9 @@ struct PopoverView: View {
                 celsius: celsius("CPU"),
                 unit: settings.temperatureUnit,
                 stale: stale,
-                chart: chart("CPU", store.cpuHistory, color: Theme.cpu, format: ChartFormat.percent)
+                chart: chart("CPU", store.cpuHistory, color: Theme.cpu, format: ChartFormat.percent),
+                collapsed: settings.isCollapsed(.cpu),
+                onToggle: { settings.toggleCollapsed(.cpu) }
             ) {
                 if let clusters = store.snapshot.cpu?.clusters {
                     ForEach(Array(clusters.enumerated()), id: \.offset) { _, cluster in
@@ -112,7 +114,9 @@ struct PopoverView: View {
                 celsius: celsius("Memory"),
                 unit: settings.temperatureUnit,
                 stale: stale,
-                chart: chart("Memory", store.memoryHistory, color: Theme.memory, format: ChartFormat.percent)
+                chart: chart("Memory", store.memoryHistory, color: Theme.memory, format: ChartFormat.percent),
+                collapsed: settings.isCollapsed(.memory),
+                onToggle: { settings.toggleCollapsed(.memory) }
             ) {
                 detailRow("Used", ramDetail)
                 detailRow("Compressed", memoryBytes(\.compressedBytes))
@@ -126,7 +130,9 @@ struct PopoverView: View {
                 celsius: celsius("GPU"),
                 unit: settings.temperatureUnit,
                 stale: stale,
-                chart: chart("GPU", store.gpuHistory, color: Theme.gpu, format: ChartFormat.percent)
+                chart: chart("GPU", store.gpuHistory, color: Theme.gpu, format: ChartFormat.percent),
+                collapsed: settings.isCollapsed(.gpu),
+                onToggle: { settings.toggleCollapsed(.gpu) }
             ) {}
 
             powerCard(stale: stale)

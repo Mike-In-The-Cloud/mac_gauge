@@ -18,7 +18,9 @@ extension PopoverView {
                 ),
                 color: Theme.power,
                 format: ChartFormat.watts
-            )
+            ),
+            collapsed: settings.isCollapsed(.power),
+            onToggle: { settings.toggleCollapsed(.power) }
         ) {
             if let flow = power.flatMap(LabelFormatter.powerFlow) {
                 Text(flow)
