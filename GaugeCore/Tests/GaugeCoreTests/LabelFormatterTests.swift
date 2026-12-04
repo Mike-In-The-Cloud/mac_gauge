@@ -88,6 +88,16 @@ private let dot = "\u{00B7}"
     #expect(LabelFormatter.powerFlow(power) == "Battery \u{2212}8 W \u{2192} Mac 8 W")
 }
 
+@Test func powerFlowOnBatteryUsesLiveMacWatts() {
+    let power = PowerSample(systemWatts: 7.4, adapterWatts: 0, batteryWatts: -15.2)
+    #expect(LabelFormatter.powerFlow(power) == "Battery \u{2212}7 W \u{2192} Mac 7 W")
+}
+
+@Test func powerFlowIgnoresAdapterResidual() {
+    let power = PowerSample(systemWatts: 7.4, adapterWatts: 0.3, batteryWatts: -15.2)
+    #expect(LabelFormatter.powerFlow(power) == "Battery \u{2212}7 W \u{2192} Mac 7 W")
+}
+
 @Test func powerFlowSkipsMissingMac() {
     #expect(LabelFormatter.powerFlow(PowerSample(batteryWatts: -5)) == "Battery \u{2212}5 W")
     #expect(LabelFormatter.powerFlow(PowerSample(adapterWatts: 20, batteryWatts: 0.2)) == "Adapter 20 W \u{2192} Battery 0 W")
