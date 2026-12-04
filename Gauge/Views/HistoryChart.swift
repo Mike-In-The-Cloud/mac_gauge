@@ -94,7 +94,7 @@ struct HistoryChart: View {
 
     private func readout(_ index: Int) -> String {
         let seconds = (values.count - 1 - index) * interval
-        let when = seconds == 0 ? "now" : "-\(seconds) s"
+        let when = seconds == 0 ? "now" : "\u{2212}\(seconds) s"
         return "\(format(values[index])) \u{00B7} \(when)"
     }
 
