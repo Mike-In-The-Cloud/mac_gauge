@@ -47,6 +47,9 @@ public actor Sampler {
     private var paused = false
     private var pendingWake = false
     private var appliedGeneration: UInt64 = 0
+    /// Empty fan reads in a row. A failed SMC read also looks empty, so one is not enough to stop.
+    private var emptyFanReads = 0
+    private static let emptyFanReadsBeforeStopping = 3
     nonisolated private let transitions = TransitionQueue()
 
     public init(
@@ -108,10 +111,15 @@ public actor Sampler {
         }
 
         let fans: [FanReading]?
-        do {
-            fans = try fan.read()
-        } catch {
-            fans = nil
+        if emptyFanReads >= Self.emptyFanReadsBeforeStopping {
+            fans = []
+        } else {
+            do {
+                fans = try fan.read()
+            } catch {
+                fans = nil
+            }
+            emptyFanReads = fans?.isEmpty == true ? emptyFanReads + 1 : 0
         }
 
         let temperatures: [TemperatureReading]?
@@ -203,6 +211,7 @@ public actor Sampler {
             cpu.reset()
             power?.reset()
             temperatures?.reset()
+            emptyFanReads = 0
             pendingWake = false
         }
     }

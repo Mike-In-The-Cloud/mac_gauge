@@ -36,6 +36,13 @@ private let dot = "\u{00B7}"
     #expect(LabelFormatter.gigabytesDetail(0) == "0.0 GB")
 }
 
+@Test func visibleSegmentsDropFansOnlyWhenTheMacHasNone() {
+    let segments: [MenuBarSegment] = [.cpu, .fans, .gpu]
+    #expect(LabelFormatter.visibleSegments(segments, fans: []) == [.cpu, .gpu])
+    #expect(LabelFormatter.visibleSegments(segments, fans: nil) == segments)
+    #expect(LabelFormatter.visibleSegments(segments, fans: [FanReading(index: 0, actualRPM: 0)]) == segments)
+}
+
 @Test func fanTokenDashWhenNil() {
     #expect(LabelFormatter.fanToken(nil) == dash)
 }

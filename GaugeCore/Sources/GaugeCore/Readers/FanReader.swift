@@ -14,8 +14,14 @@ public final class FanReader: Reader, @unchecked Sendable {
         self.init(SMCBridgeReading())
     }
 
+    /// An empty list means the Mac has no fans: `FNum` is 0 or missing.
     public func read() throws -> [FanReading] {
-        let countValue = try smc.readKey("FNum")
+        let countValue: SMCValue
+        do {
+            countValue = try smc.readKey("FNum")
+        } catch ReaderError.notFound {
+            return []
+        }
         guard let count = fanCount(from: countValue) else {
             throw ReaderError.notFound("FNum")
         }

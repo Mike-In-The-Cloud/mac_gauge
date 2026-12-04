@@ -22,7 +22,7 @@ struct MenuBarLabelView: View {
     @Bindable var settings: GaugeSettings
 
     var body: some View {
-        if settings.menuBarSegments.isEmpty {
+        if segments.isEmpty {
             Image(systemName: "gauge.medium")
         } else if settings.menuBarStyle == .icons {
             Image(nsImage: iconsImage)
@@ -37,7 +37,7 @@ struct MenuBarLabelView: View {
     private var iconsImage: NSImage {
         let pressure = store.snapshot.memory?.pressure ?? .normal
         let tinted = pressure != .normal
-        let key = settings.menuBarSegments.map { "\($0.symbol)=\(value($0))" }.joined(separator: " ")
+        let key = segments.map { "\($0.symbol)=\(value($0))" }.joined(separator: " ")
             + " \(pressure) \(tinted ? menuBarInk.description : "")"
         return LabelImageCache.image(for: key) {
             renderIcons(pressure: pressure, tinted: tinted)
@@ -48,7 +48,7 @@ struct MenuBarLabelView: View {
     private func renderIcons(pressure: MemoryPressure, tinted: Bool) -> NSImage {
         let ink = tinted ? menuBarInk : NSColor.black
         let font = NSFont.monospacedDigitSystemFont(ofSize: 13, weight: .regular)
-        let parts = settings.menuBarSegments.map { segment in
+        let parts = segments.map { segment in
             let color = segment == .memory && tinted ? NSColor(memoryPressureColor(pressure)) : ink
             let config = NSImage.SymbolConfiguration(pointSize: 13, weight: .regular)
                 .applying(NSImage.SymbolConfiguration(paletteColors: [ink]))
@@ -97,7 +97,7 @@ struct MenuBarLabelView: View {
     /// One `Text`, because a MenuBarExtra label may show only the first view of a stack.
     private var textLabel: Text {
         let separator = " \u{00B7} "
-        return settings.menuBarSegments.map(segmentText).enumerated().reduce(Text(verbatim: "")) { label, item in
+        return segments.map(segmentText).enumerated().reduce(Text(verbatim: "")) { label, item in
             item.offset == 0 ? item.element : Text("\(label)\(separator)\(item.element)")
         }
     }
@@ -106,6 +106,10 @@ struct MenuBarLabelView: View {
         let color = segment == .memory ? memoryPressureColor(store.snapshot.memory?.pressure) : Color.primary
         let valueText = Text(verbatim: value(segment)).foregroundStyle(color)
         return Text("\(LabelFormatter.menuBarName(segment)) \(valueText)")
+    }
+
+    private var segments: [MenuBarSegment] {
+        LabelFormatter.visibleSegments(settings.menuBarSegments, fans: store.snapshot.fans)
     }
 
     private func value(_ segment: MenuBarSegment) -> String {

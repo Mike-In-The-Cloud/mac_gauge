@@ -160,6 +160,47 @@ import Testing
     await task.value
 }
 
+private func fanSampler(_ fan: ScriptedFan) -> Sampler {
+    Sampler(
+        cpu: ScriptedCPU([CPUSample(busyFraction: 0.1)]),
+        memory: ScriptedMemory([MemorySample(usedBytes: 1, totalBytes: 2)]),
+        gpu: ScriptedGPU([0.1]),
+        fan: fan,
+        interval: .seconds(2)
+    )
+}
+
+@Test func samplerStopsReadingFansAfterThreeEmptyReads() async {
+    let fan = ScriptedFan([[]])
+    let sampler = fanSampler(fan)
+    for _ in 0..<5 {
+        #expect(await sampler.sampleOnce().fans == [])
+    }
+    #expect(fan.readCount == 3)
+}
+
+@Test func samplerKeepsReadingFansWhenOneAppears() async {
+    let spinning = [FanReading(index: 0, actualRPM: 1350)]
+    let fan = ScriptedFan([[], [], spinning, [], [], spinning])
+    let sampler = fanSampler(fan)
+    for _ in 0..<6 {
+        _ = await sampler.sampleOnce()
+    }
+    #expect(fan.readCount == 6)
+}
+
+@Test func wakeRechecksForFans() async {
+    let fan = ScriptedFan([[]])
+    let sampler = fanSampler(fan)
+    for _ in 0..<4 {
+        _ = await sampler.sampleOnce()
+    }
+    #expect(fan.readCount == 3)
+    sampler.record(.wake)
+    _ = await sampler.sampleOnce()
+    #expect(fan.readCount == 4)
+}
+
 private final class ScriptedCPU: CPUReading, @unchecked Sendable {
     private let lock = NSLock()
     private var samples: [CPUSample]

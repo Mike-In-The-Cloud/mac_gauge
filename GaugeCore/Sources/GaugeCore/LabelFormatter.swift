@@ -64,6 +64,11 @@ public enum LabelFormatter {
         return "\(seconds / 60) min ago"
     }
 
+    /// The chosen segments, without Fans on a Mac that has none (`fans` is empty).
+    public static func visibleSegments(_ segments: [MenuBarSegment], fans: [FanReading]?) -> [MenuBarSegment] {
+        fans?.isEmpty == true ? segments.filter { $0 != .fans } : segments
+    }
+
     /// Word that names `segment` in the text-style menu bar label.
     public static func menuBarName(_ segment: MenuBarSegment) -> String {
         switch segment {

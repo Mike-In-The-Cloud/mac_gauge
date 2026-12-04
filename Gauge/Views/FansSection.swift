@@ -5,7 +5,9 @@ extension PopoverView {
     @ViewBuilder
     func fansCard(stale: Bool) -> some View {
         let fans = store.snapshot.fans ?? []
-        if fans.allSatisfy({ $0.actualRPM == 0 }) {
+        if store.snapshot.fans?.isEmpty == true {
+            EmptyView()
+        } else if fans.allSatisfy({ $0.actualRPM == 0 }) {
             HStack(spacing: 6) {
                 Circle()
                     .fill(Theme.fans)
