@@ -1,6 +1,6 @@
 name: Gauge
 options:
-  bundleIdPrefix: local.gauge
+  bundleIdPrefix: io.github.mike-in-the-cloud
   deploymentTarget:
     macOS: "14.0"
   createIntermediateGroups: true
@@ -21,7 +21,7 @@ targets:
         product: GaugeCore
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: local.gauge.Gauge
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.mike-in-the-cloud.gauge
         PRODUCT_NAME: Gauge
         MACOSX_DEPLOYMENT_TARGET: "14.0"
         GENERATE_INFOPLIST_FILE: YES

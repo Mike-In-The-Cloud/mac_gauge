@@ -35,12 +35,21 @@ func fixtureDirectory(from arguments: [String]) -> String? {
     return directory
 }
 
+/// Named by model identifier, never the host name, so fixtures can be committed publicly.
 func writeFixture(_ text: String, directory: String) throws {
-    let host = ProcessInfo.processInfo.hostName
     let os = ProcessInfo.processInfo.operatingSystemVersionString.replacingOccurrences(of: " ", with: "-")
     let folder = URL(fileURLWithPath: directory, isDirectory: true)
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-    try Data(text.utf8).write(to: folder.appendingPathComponent("\(host)-\(os).txt"), options: .atomic)
+    try Data(text.utf8).write(to: folder.appendingPathComponent("\(modelIdentifier())-\(os).txt"), options: .atomic)
+}
+
+/// `hw.model`, for example `Mac17,8`, or `Mac` when it can't be read.
+func modelIdentifier() -> String {
+    var size = 0
+    guard sysctlbyname("hw.model", nil, &size, nil, 0) == 0, size > 0 else { return "Mac" }
+    var buffer = [CChar](repeating: 0, count: size)
+    guard sysctlbyname("hw.model", &buffer, &size, nil, 0) == 0 else { return "Mac" }
+    return String(cString: buffer)
 }
 
 func gpuSection() -> String {
