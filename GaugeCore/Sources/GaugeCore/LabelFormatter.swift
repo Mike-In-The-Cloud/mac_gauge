@@ -64,6 +64,11 @@ public enum LabelFormatter {
         return "\(seconds / 60) min ago"
     }
 
+    /// The chosen segments, without Fans on a Mac that has none (`fans` is empty).
+    public static func visibleSegments(_ segments: [MenuBarSegment], fans: [FanReading]?) -> [MenuBarSegment] {
+        fans?.isEmpty == true ? segments.filter { $0 != .fans } : segments
+    }
+
     /// Word that names `segment` in the text-style menu bar label.
     public static func menuBarName(_ segment: MenuBarSegment) -> String {
         switch segment {
@@ -130,15 +135,17 @@ public enum LabelFormatter {
 
     /// Where the power goes: `Adapter 28 W → Mac 16 W → Battery +12 W` on the adapter,
     /// `Battery −8 W → Mac 8 W` on battery. Nil when neither source is known.
+    /// On battery the Mac figure stands in for the battery's, which the gauge refreshes only once a minute.
     public static func powerFlow(_ power: PowerSample) -> String? {
         let arrow = " \u{2192} "
         let mac = power.systemWatts.map { "Mac \(wholeWatts($0))" }
-        if let adapter = power.adapterWatts, adapter > 0 {
+        if let adapter = power.adapterWatts, adapter.rounded() > 0 {
             let battery = power.batteryWatts.map { "Battery \(signedWatts($0))" }
             return (["Adapter \(wholeWatts(adapter))", mac, battery].compactMap { $0 }).joined(separator: arrow)
         }
         if let battery = power.batteryWatts, battery < 0 {
-            return (["Battery \(signedWatts(battery))", mac].compactMap { $0 }).joined(separator: arrow)
+            let drain = power.systemWatts.map { -$0 } ?? battery
+            return (["Battery \(signedWatts(drain))", mac].compactMap { $0 }).joined(separator: arrow)
         }
         return nil
     }

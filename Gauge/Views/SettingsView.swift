@@ -4,6 +4,7 @@ import SwiftUI
 
 struct SettingsView: View {
     @Bindable var settings: GaugeSettings
+    let store: MetricsStore
     let login: LaunchAtLoginModel
 
     var body: some View {
@@ -44,9 +45,20 @@ struct SettingsView: View {
 
     private func segmentRow(_ segment: MenuBarSegment) -> some View {
         let index = settings.menuBarSegments.firstIndex(of: segment)
+        let unavailable = segment == .fans && store.snapshot.fans?.isEmpty == true
         return HStack {
-            Toggle(isOn: Binding(get: { settings.isShown(segment) }, set: { _ in settings.toggle(segment) })) {
+            Toggle(isOn: Binding(
+                get: { !unavailable && settings.isShown(segment) },
+                set: { _ in settings.toggle(segment) }
+            )) {
                 Label(segment.title, systemImage: segment.symbol)
+                    .foregroundStyle(unavailable ? .secondary : .primary)
+            }
+            .disabled(unavailable)
+            if unavailable {
+                Text("No fans on this Mac")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
             Spacer()
             Button {
@@ -54,14 +66,14 @@ struct SettingsView: View {
             } label: {
                 Image(systemName: "chevron.up")
             }
-            .disabled(index == nil || index == 0)
+            .disabled(unavailable || index == nil || index == 0)
             .accessibilityLabel("Move \(segment.title) earlier")
             Button {
                 settings.move(segment, by: 1)
             } label: {
                 Image(systemName: "chevron.down")
             }
-            .disabled(index.map { $0 == settings.menuBarSegments.count - 1 } ?? true)
+            .disabled(unavailable || index.map { $0 == settings.menuBarSegments.count - 1 } ?? true)
             .accessibilityLabel("Move \(segment.title) later")
         }
         .buttonStyle(.borderless)

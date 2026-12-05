@@ -11,7 +11,7 @@ struct PopoverHeader: View {
                 .font(.headline)
             ThermalBadge(level: store.snapshot.thermal)
             Spacer(minLength: 8)
-            TimelineView(.periodic(from: .now, by: 1)) { context in
+            TimelineView(PopoverLayout.shared.timeline) { context in
                 updated(now: context.date)
             }
         }

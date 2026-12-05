@@ -1,5 +1,4 @@
 import Foundation
-import SMCBridge
 
 /// AppleSMC fan RPM via `SMCReading`. `init()` reads through `SMCBridgeReadKey`.
 public final class FanReader: Reader, @unchecked Sendable {
@@ -15,24 +14,38 @@ public final class FanReader: Reader, @unchecked Sendable {
         self.init(SMCBridgeReading())
     }
 
+    /// An empty list means the Mac has no fans: `FNum` is 0 or missing.
     public func read() throws -> [FanReading] {
-        let countValue = try smc.readKey("FNum")
+        let countValue: SMCValue
+        do {
+            countValue = try smc.readKey("FNum")
+        } catch ReaderError.notFound {
+            return []
+        }
         guard let count = fanCount(from: countValue) else {
             throw ReaderError.notFound("FNum")
         }
 
+        let suffixes = ["Ac", "Mn", "Mx", "Tg"]
+        let values = try smc.readKeys((0..<count).flatMap { index in suffixes.map { fanKey(index, $0) } })
+        func number(_ index: Int, _ suffix: String) -> Double? {
+            values[fanKey(index, suffix)].flatMap(decodedNumber)
+        }
+
         var readings: [FanReading] = []
         for index in 0..<count {
-            let actualValue = try smc.readKey(fanKey(index, "Ac"))
-            guard let actualRPM = decodedNumber(actualValue) else {
+            guard values[fanKey(index, "Ac")] != nil else {
+                throw ReaderError.notFound(fanKey(index, "Ac"))
+            }
+            guard let actualRPM = number(index, "Ac") else {
                 continue
             }
             readings.append(FanReading(
                 index: index,
                 actualRPM: actualRPM,
-                minimumRPM: try optionalNumber(fanKey(index, "Mn")),
-                maximumRPM: try optionalNumber(fanKey(index, "Mx")),
-                targetRPM: try optionalNumber(fanKey(index, "Tg"))
+                minimumRPM: number(index, "Mn"),
+                maximumRPM: number(index, "Mx"),
+                targetRPM: number(index, "Tg")
             ))
         }
         return readings
@@ -45,16 +58,6 @@ public final class FanReader: Reader, @unchecked Sendable {
     private func fanCount(from value: SMCValue) -> Int? {
         guard let raw = decodedNumber(value) else { return nil }
         return Int(exactly: raw)
-    }
-
-    private func optionalNumber(_ key: String) throws -> Double? {
-        let value: SMCValue
-        do {
-            value = try smc.readKey(key)
-        } catch ReaderError.notFound {
-            return nil
-        }
-        return decodedNumber(value)
     }
 
     /// `ui8`, little-endian `flt`, and big-endian `fpe2` (`UInt16 / 256`). Unknown types return nil.
@@ -84,43 +87,16 @@ public final class FanReader: Reader, @unchecked Sendable {
     }
 }
 
+/// Reads all fan keys over one SMC connection per call.
 private struct SMCBridgeReading: SMCReading {
     func readKey(_ key: String) throws -> SMCValue {
-        let keyChars = key.utf8.map { CChar(bitPattern: $0) }
-        guard keyChars.count == 4 else {
+        guard let value = try SMCCatalog.value(key: key) else {
             throw ReaderError.notFound(key)
         }
+        return value
+    }
 
-        var connection = SMCBridgeConnection(connect: 0)
-        let opened = SMCBridgeOpen(&connection)
-        defer { _ = SMCBridgeClose(&connection) }
-        guard opened == 0 else {
-            throw ReaderError.mach(opened)
-        }
-
-        var typeBytes: [CChar] = [0, 0, 0, 0, 0]
-        var dataBytes = [UInt8](repeating: 0, count: 32)
-        var size: UInt32 = 32
-        let status: Int32 = keyChars.withUnsafeBufferPointer { keyBuffer in
-            typeBytes.withUnsafeMutableBufferPointer { typeBuffer in
-                dataBytes.withUnsafeMutableBufferPointer { dataBuffer in
-                    SMCBridgeReadKey(
-                        &connection,
-                        keyBuffer.baseAddress,
-                        typeBuffer.baseAddress,
-                        dataBuffer.baseAddress,
-                        &size
-                    )
-                }
-            }
-        }
-        guard status == 0, size > 0 else {
-            throw ReaderError.notFound(key)
-        }
-
-        typeBytes[4] = 0
-        let count = min(Int(size), dataBytes.count)
-        let type = String(cString: typeBytes).trimmingCharacters(in: .whitespaces)
-        return SMCValue(type: type, bytes: Data(dataBytes.prefix(count)))
+    func readKeys(_ keys: [String]) throws -> [String: SMCValue] {
+        try SMCCatalog.values(keys: keys)
     }
 }

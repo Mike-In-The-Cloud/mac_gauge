@@ -13,6 +13,10 @@ public enum TemperatureUnit: String, CaseIterable, Sendable {
     case celsius, fahrenheit
 }
 
+public enum PopoverCard: String, CaseIterable, Sendable {
+    case cpu, memory, gpu, power, fans
+}
+
 /// User preferences, saved to `UserDefaults` on every change.
 @MainActor
 @Observable
@@ -33,6 +37,10 @@ public final class GaugeSettings {
     public var temperatureUnit: TemperatureUnit {
         didSet { defaults.set(temperatureUnit.rawValue, forKey: Key.unit) }
     }
+    /// Cards that show only their header line in the popover.
+    public var collapsedCards: Set<PopoverCard> {
+        didSet { defaults.set(collapsedCards.map(\.rawValue).sorted(), forKey: Key.collapsed) }
+    }
 
     @ObservationIgnored private let defaults: UserDefaults
 
@@ -41,6 +49,7 @@ public final class GaugeSettings {
         static let style = "menuBarStyle"
         static let interval = "interval"
         static let unit = "temperatureUnit"
+        static let collapsed = "collapsedCards"
     }
 
     public init(defaults: UserDefaults = .standard) {
@@ -51,6 +60,17 @@ public final class GaugeSettings {
         let interval = defaults.integer(forKey: Key.interval)
         self.interval = Self.intervals.contains(interval) ? interval : 2
         temperatureUnit = defaults.string(forKey: Key.unit).flatMap(TemperatureUnit.init(rawValue:)) ?? .celsius
+        collapsedCards = Set((defaults.stringArray(forKey: Key.collapsed) ?? []).compactMap(PopoverCard.init(rawValue:)))
+    }
+
+    public func isCollapsed(_ card: PopoverCard) -> Bool {
+        collapsedCards.contains(card)
+    }
+
+    public func toggleCollapsed(_ card: PopoverCard) {
+        if collapsedCards.remove(card) == nil {
+            collapsedCards.insert(card)
+        }
     }
 
     public func isShown(_ segment: MenuBarSegment) -> Bool {

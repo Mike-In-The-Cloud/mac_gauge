@@ -33,6 +33,32 @@ private func freshDefaults() -> UserDefaults {
     #expect(second.temperatureUnit == .fahrenheit)
 }
 
+@Test @MainActor func cardsStartExpandedAndToggle() {
+    let settings = GaugeSettings(defaults: freshDefaults())
+    #expect(!settings.isCollapsed(.cpu))
+    settings.toggleCollapsed(.cpu)
+    #expect(settings.isCollapsed(.cpu))
+    #expect(!settings.isCollapsed(.memory))
+    settings.toggleCollapsed(.cpu)
+    #expect(!settings.isCollapsed(.cpu))
+}
+
+@Test @MainActor func collapsedCardsPersistAcrossInstances() {
+    let defaults = freshDefaults()
+    let first = GaugeSettings(defaults: defaults)
+    first.toggleCollapsed(.power)
+    first.toggleCollapsed(.fans)
+
+    let second = GaugeSettings(defaults: defaults)
+    #expect(second.collapsedCards == [.power, .fans])
+}
+
+@Test @MainActor func collapsedCardsIgnoreUnknownNames() {
+    let defaults = freshDefaults()
+    defaults.set(["gpu", "bogus"], forKey: "collapsedCards")
+    #expect(GaugeSettings(defaults: defaults).collapsedCards == [.gpu])
+}
+
 @Test @MainActor func settingsRejectUnknownInterval() {
     let defaults = freshDefaults()
     defaults.set(7, forKey: "interval")

@@ -96,10 +96,12 @@ static CFMutableDictionaryRef clpc_channel(uint64_t driver, const IOReportBridge
     return channel;
 }
 
-/* The "Energy Model" channels with the CLPC descriptions appended to "IOReportChannels". */
+/* The CLPC channels, or the "Energy Model" group when there are none. Sampling the whole
+   Energy Model group costs several milliseconds of CPU, and CLPC replaces it where present. */
 static CFMutableDictionaryRef desired_channels(uint64_t clpc_driver, const IOReportBridgeCLPCChannel *clpc,
                                                int32_t clpc_count) {
-    CFDictionaryRef energy = IOReportCopyChannelsInGroup(CFSTR("Energy Model"), NULL, 0, 0, 0);
+    CFDictionaryRef energy =
+        clpc_count > 0 ? NULL : IOReportCopyChannelsInGroup(CFSTR("Energy Model"), NULL, 0, 0, 0);
     CFMutableDictionaryRef desired =
         energy != NULL
             ? CFDictionaryCreateMutableCopy(kCFAllocatorDefault, 0, energy)

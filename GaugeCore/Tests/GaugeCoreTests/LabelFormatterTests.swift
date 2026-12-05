@@ -36,6 +36,13 @@ private let dot = "\u{00B7}"
     #expect(LabelFormatter.gigabytesDetail(0) == "0.0 GB")
 }
 
+@Test func visibleSegmentsDropFansOnlyWhenTheMacHasNone() {
+    let segments: [MenuBarSegment] = [.cpu, .fans, .gpu]
+    #expect(LabelFormatter.visibleSegments(segments, fans: []) == [.cpu, .gpu])
+    #expect(LabelFormatter.visibleSegments(segments, fans: nil) == segments)
+    #expect(LabelFormatter.visibleSegments(segments, fans: [FanReading(index: 0, actualRPM: 0)]) == segments)
+}
+
 @Test func fanTokenDashWhenNil() {
     #expect(LabelFormatter.fanToken(nil) == dash)
 }
@@ -86,6 +93,16 @@ private let dot = "\u{00B7}"
 @Test func powerFlowWhileDischarging() {
     let power = PowerSample(systemWatts: 8.3, adapterWatts: 0, batteryWatts: -8.2)
     #expect(LabelFormatter.powerFlow(power) == "Battery \u{2212}8 W \u{2192} Mac 8 W")
+}
+
+@Test func powerFlowOnBatteryUsesLiveMacWatts() {
+    let power = PowerSample(systemWatts: 7.4, adapterWatts: 0, batteryWatts: -15.2)
+    #expect(LabelFormatter.powerFlow(power) == "Battery \u{2212}7 W \u{2192} Mac 7 W")
+}
+
+@Test func powerFlowIgnoresAdapterResidual() {
+    let power = PowerSample(systemWatts: 7.4, adapterWatts: 0.3, batteryWatts: -15.2)
+    #expect(LabelFormatter.powerFlow(power) == "Battery \u{2212}7 W \u{2192} Mac 7 W")
 }
 
 @Test func powerFlowSkipsMissingMac() {

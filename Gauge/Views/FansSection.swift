@@ -5,7 +5,9 @@ extension PopoverView {
     @ViewBuilder
     func fansCard(stale: Bool) -> some View {
         let fans = store.snapshot.fans ?? []
-        if fans.allSatisfy({ $0.actualRPM == 0 }) {
+        if store.snapshot.fans?.isEmpty == true {
+            EmptyView()
+        } else if fans.allSatisfy({ $0.actualRPM == 0 }) {
             HStack(spacing: 6) {
                 Circle()
                     .fill(Theme.fans)
@@ -24,7 +26,9 @@ extension PopoverView {
                 color: Theme.fans,
                 value: LabelFormatter.fanToken(fans),
                 stale: stale,
-                chart: chart("Fans", store.fanHistory, domain: fanDomain, color: Theme.fans, format: ChartFormat.rpm)
+                chart: chart("Fans", store.fanHistory, domain: fanDomain, color: Theme.fans, format: ChartFormat.rpm),
+                collapsed: settings.isCollapsed(.fans),
+                onToggle: { settings.toggleCollapsed(.fans) }
             ) {
                 ForEach(fans, id: \.index) { fan in
                     FanMeter(fan: fan)

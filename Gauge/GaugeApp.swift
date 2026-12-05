@@ -14,7 +14,7 @@ struct GaugeApp: App {
         .menuBarExtraStyle(.window)
 
         Settings {
-            SettingsView(settings: session.settings, login: session.login)
+            SettingsView(settings: session.settings, store: session.store, login: session.login)
         }
     }
 }

@@ -67,7 +67,8 @@ public struct EnergyWatts: Sendable, Equatable {
 }
 
 /// CPU, GPU, ANE, DRAM and package from AppleCLPC counters, falling back to the IOReport
-/// "Energy Model" for CPU and GPU; system and adapter from the SMC; battery from `AppleSmartBattery`.
+/// "Energy Model" for CPU and GPU; system, adapter and battery from the SMC, with battery falling back
+/// to `AppleSmartBattery`.
 public final class PowerReader: PowerReadingSource, @unchecked Sendable {
     private static let channelCapacity: Int32 = 512
 
@@ -90,10 +91,10 @@ public final class PowerReader: PowerReadingSource, @unchecked Sendable {
 
     public func read() throws -> PowerSample {
         let energy = readEnergy()
-        let battery = Self.readBatteryWatts()
-        let smc = (try? SMCCatalog.values(keys: ["PSTR", "PDTR"])) ?? [:]
+        let smc = (try? SMCCatalog.values(keys: ["PSTR", "PDTR", "B0AP"])) ?? [:]
         let system = Self.smcWatts(smc["PSTR"])
         let adapter = Self.smcWatts(smc["PDTR"])
+        let battery = Self.smcBatteryWatts(smc["B0AP"]) ?? Self.readBatteryWatts()
         if handle == nil && battery == nil && system == nil {
             throw ReaderError.notFound("IOReport, SMC power, and AppleSmartBattery")
         }
@@ -306,6 +307,14 @@ public final class PowerReader: PowerReadingSource, @unchecked Sendable {
               watts.isFinite, (0...500).contains(watts)
         else { return nil }
         return watts
+    }
+
+    /// Watts from the SMC `B0AP` key, signed milliwatts that update every second. Positive while charging.
+    public static func smcBatteryWatts(_ value: SMCValue?) -> Double? {
+        guard let value, let milliwatts = SMCDecode.value(type: value.type, bytes: Array(value.bytes)),
+              (-500_000...500_000).contains(milliwatts)
+        else { return nil }
+        return milliwatts / 1000
     }
 
     /// Watts from millivolts and signed milliamps. Positive while charging.

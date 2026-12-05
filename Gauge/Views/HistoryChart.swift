@@ -1,4 +1,3 @@
-import Charts
 import GaugeCore
 import Observation
 import SwiftUI
@@ -49,42 +48,32 @@ struct HistoryChart: View {
 
     var body: some View {
         let hovered = hover.index.flatMap { values.indices.contains($0) ? $0 : nil }
-        Chart {
-            ForEach(Array(values.enumerated()), id: \.offset) { sample in
-                AreaMark(
-                    x: .value("Sample", sample.offset),
-                    yStart: .value("Baseline", domain.lowerBound),
-                    yEnd: .value("Value", sample.element)
-                )
-                .foregroundStyle(color.opacity(0.18))
-                LineMark(
-                    x: .value("Sample", sample.offset),
-                    y: .value("Value", sample.element)
-                )
-                .foregroundStyle(color)
-                .lineStyle(StrokeStyle(lineWidth: 1.5))
-            }
-            if let hovered {
-                RuleMark(x: .value("Sample", hovered))
-                    .foregroundStyle(Color.primary.opacity(0.5))
-                    .lineStyle(StrokeStyle(lineWidth: 1))
-            }
-        }
-        .chartYScale(domain: domain)
-        .chartXAxis(.hidden)
-        .chartYAxis(.hidden)
-        .chartPlotStyle { plot in
-            plot.background(Color.primary.opacity(0.05))
-                .clipShape(RoundedRectangle(cornerRadius: 4))
-        }
-        .chartOverlay { proxy in
-            GeometryReader { geo in
-                Rectangle()
-                    .fill(Color.clear)
-                    .contentShape(Rectangle())
-                    .onContinuousHover { phase in
-                        track(phase, proxy: proxy, geo: geo)
+        GeometryReader { geo in
+            let points = points(in: geo.size)
+            ZStack {
+                Color.primary.opacity(0.05)
+                Path { path in
+                    guard let first = points.first, let last = points.last else { return }
+                    path.move(to: CGPoint(x: first.x, y: geo.size.height))
+                    points.forEach { path.addLine(to: $0) }
+                    path.addLine(to: CGPoint(x: last.x, y: geo.size.height))
+                    path.closeSubpath()
+                }
+                .fill(color.opacity(0.18))
+                Path { $0.addLines(points) }
+                    .stroke(color, style: StrokeStyle(lineWidth: 1.5, lineJoin: .round))
+                if let hovered {
+                    Path { path in
+                        path.move(to: CGPoint(x: points[hovered].x, y: 0))
+                        path.addLine(to: CGPoint(x: points[hovered].x, y: geo.size.height))
                     }
+                    .stroke(Color.primary.opacity(0.5), lineWidth: 1)
+                }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 4))
+            .contentShape(Rectangle())
+            .onContinuousHover { phase in
+                track(phase, width: geo.size.width)
             }
         }
         .overlay(alignment: .topTrailing) {
@@ -105,17 +94,25 @@ struct HistoryChart: View {
 
     private func readout(_ index: Int) -> String {
         let seconds = (values.count - 1 - index) * interval
-        let when = seconds == 0 ? "now" : "-\(seconds) s"
+        let when = seconds == 0 ? "now" : "\u{2212}\(seconds) s"
         return "\(format(values[index])) \u{00B7} \(when)"
     }
 
-    private func track(_ phase: HoverPhase, proxy: ChartProxy, geo: GeometryProxy) {
+    private func points(in size: CGSize) -> [CGPoint] {
+        let span = domain.upperBound - domain.lowerBound
+        let step = values.count > 1 ? size.width / CGFloat(values.count - 1) : 0
+        return values.enumerated().map { offset, value in
+            let clamped = min(max(value, domain.lowerBound), domain.upperBound)
+            let fraction = span > 0 ? (clamped - domain.lowerBound) / span : 0
+            return CGPoint(x: CGFloat(offset) * step, y: size.height * (1 - fraction))
+        }
+    }
+
+    private func track(_ phase: HoverPhase, width: CGFloat) {
         var index: Int?
-        if case .active(let location) = phase, !values.isEmpty, let plot = proxy.plotFrame {
-            let x = location.x - geo[plot].origin.x
-            if let value = proxy.value(atX: x, as: Double.self) {
-                index = min(max(Int(value.rounded()), 0), values.count - 1)
-            }
+        if case .active(let location) = phase, !values.isEmpty, width > 0 {
+            let position = location.x / width * CGFloat(values.count - 1)
+            index = min(max(Int(position.rounded()), 0), values.count - 1)
         }
         if hover.index != index {
             hover.index = index

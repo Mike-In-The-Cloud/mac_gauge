@@ -19,10 +19,12 @@ import Testing
         ])
     }
 
-    @Test func missingFanCountThrowsNotFound() {
-        #expect(throws: ReaderError.notFound("FNum")) {
-            try FanReader(DictionarySMC(values: [:])).read()
-        }
+    @Test func missingFanCountMeansNoFans() throws {
+        #expect(try FanReader(DictionarySMC(values: [:])).read() == [])
+    }
+
+    @Test func zeroFanCountMeansNoFans() throws {
+        #expect(try FanReader(DictionarySMC(values: ["FNum": ui8(0)])).read() == [])
     }
 
     @Test func unknownFanCountTypeReturnsNoFans() {
