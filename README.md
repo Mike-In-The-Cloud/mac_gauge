@@ -74,7 +74,17 @@ SMC and IOReport are undocumented. Gauge only reads them, never writes, but a ma
 
 ## Build and run
 
-**Requirements:** Apple Silicon Mac, macOS 14 or later, Xcode or the Command Line Tools.
+**Requirements**
+
+| | Requirement |
+| --- | --- |
+| Mac | Apple Silicon (M1 or later). Intel is not supported |
+| macOS | 14 or later declared; only macOS 27.2.1 has been tested |
+| Command Line Tools | Required at `/Library/Developer/CommandLineTools` (`xcode-select --install`); the build script and test command load macro plugins from there |
+| Swift | 5.9 or later |
+| Xcode | Optional; the build script uses its SwiftUI macro plugin when present |
+
+Power rails (CPU, GPU, Neural Engine, memory, package) use AppleCLPC counters only on macOS 27 with the M1–M5 drivers listed in `GaugeCore/Sources/GaugeCore/Power/CLPCKeys.swift`. Elsewhere Gauge falls back to the IOReport "Energy Model" counters, which work before macOS 27 but stall on it. SMC power, temperature, and fan keys have only been probed on an M5 Pro; other models may show dashes until a `gauge-probe` dump confirms their keys.
 
 ```zsh
 scripts/build-gauge-app.sh
