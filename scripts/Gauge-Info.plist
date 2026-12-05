@@ -5,7 +5,7 @@
 	<key>CFBundleExecutable</key>
 	<string>Gauge</string>
 	<key>CFBundleIdentifier</key>
-	<string>local.gauge.Gauge</string>
+	<string>io.github.mike-in-the-cloud.gauge</string>
 	<key>CFBundleName</key>
 	<string>Gauge</string>
 	<key>CFBundlePackageType</key>

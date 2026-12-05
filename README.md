@@ -142,7 +142,8 @@ scripts/measure-gauge.sh [minutes] [seconds between samples]
 | `Gauge/` | SwiftUI menu bar app (`LSUIElement`, App Sandbox **off**) |
 | `GaugeCore/` | Swift package: readers, sampler, settings, `SMCBridge`, `IOReportBridge`, `gauge-probe` CLI |
 | `scripts/` | App build, profiling entitlements, resource measurement |
-| `Fixtures/` | Saved probe dumps per machine and macOS version |
+| `Fixtures/` | Saved probe dumps per Mac model and macOS version |
+| `.github/` | CI workflow, Dependabot, code owners |
 | `gauge_screens/` | README screenshots |
 | `Gauge.xcodeproj`, `project.yml` | Xcode project and its XcodeGen source (unverified) |
 
@@ -155,4 +156,12 @@ cd GaugeCore
 swift run gauge-probe
 ```
 
-Save useful output under `Fixtures/`.
+`swift run gauge-probe --fixture ../Fixtures` also saves the output as `Fixtures/<model>-<macOS version>.txt`, for example `Mac17,8-Version-27.2.1-(Build-26B131).txt`. Files are named by model identifier, never by the Mac's name.
+
+## Security
+
+See [SECURITY.md](SECURITY.md) for how to report a vulnerability and what Gauge does and does not access.
+
+## License
+
+MIT; see [LICENSE](LICENSE). The AppleCLPC report keys come from [macmon](https://github.com/vladkens/macmon) (MIT); see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
