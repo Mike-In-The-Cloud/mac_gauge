@@ -107,7 +107,8 @@ Tested on an M5 Pro MacBook Pro, macOS 27.2.1.
 | Memory figure | Gauge against Activity Monitor's Memory tab | Equals App Memory + Wired + Compressed. Activity Monitor's "Memory Used" headline reads ~1.6 GB higher on macOS 27 |
 | Temperatures | Against `macmon` | 1–4 °C higher by design: Gauge shows the hottest sensor, `macmon` the average |
 | Energy | Activity Monitor Energy tab; `top -stats power` for 60 s | 12 hr Power 0.34; Energy Impact 0.48 with the popover closed, 1.8 open; not preventing sleep |
-| Soak | Final build left running 26 h through normal use; `scripts/measure-gauge.sh` and `leaks` | 0 leaks; 43.2 MB footprint (44.3 MB peak); 0.05% CPU; 122 sleep/wake cycles |
+| Soak (26 h) | Build left running 26 h through normal use; `scripts/measure-gauge.sh` and `leaks` | 0 leaks; 43.2 MB footprint (44.3 MB peak); 0.05% CPU; 122 sleep/wake cycles |
+| Soak (week) | Final build (`6a65b70`) left running 8 days through normal use, including one restart; crash reports, `ps`, and `footprint` | No crashes; relaunched at login after the restart; 29 MB footprint (31 MB peak); 0.15% CPU |
 | Popover memory | `vmmap` and Instruments with `GAUGE_PROFILE=1` | Swift Charts allocated ~85 MB of GPU memory; replaced with `Path` sparklines |
 | Power flow | Unplugged, low-wattage, and high-wattage adapters | Battery watts update every sample from SMC `B0AP` |
 | Fans | 2-minute CPU + GPU stress test | Fans spin up and the card reports RPM |
@@ -133,7 +134,7 @@ scripts/measure-gauge.sh [minutes] [seconds between samples]
 - **Done when** it has run a week of normal use with no crash, no visible energy impact, and figures within a few percent of Activity Monitor and `macmon`.
   - Accuracy: done.
   - Energy: done.
-  - Week-long soak: pending (26 h so far on the final build).
+  - Week-long soak: done.
 
 ## Repo layout
 
